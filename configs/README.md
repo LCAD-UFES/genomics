@@ -17,6 +17,7 @@ Historical config files remain in their original module directories as compatibi
 | Non-longevous dataset builder | `configs/workflows/non_longevous_dataset/` |
 | Longevity dataset legacy workflow | `configs/workflows/longevity_dataset/` |
 | AlphaGenome workflow | `configs/workflows/alphagenome/` |
+| Longevity biomarker discovery | `configs/workflows/discovery/` |
 | VCF to 23andMe converter | `configs/converters/vcf_to_23andme/` |
 
 Prefer these paths in new commands and documentation. Historical legacy-only configs live beside their deprecated code under `legacy/`.

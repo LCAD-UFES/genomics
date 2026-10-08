@@ -19,7 +19,7 @@ import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from genomics.visualizer.remote import DAY, USER_AGENT, RemoteCache, RemoteError
 
@@ -76,6 +76,15 @@ class VariantKnowledge:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(data), encoding="utf-8")
         return data
+
+    def vep(self, variants: Sequence[Variant], **options: Any) -> List[Dict[str, Any]]:
+        """Raw VEP results for ``(chrom, pos, ref, alt)`` in input order (``options``, e.g. ``AlphaMissense=1``)."""
+        out: List[Dict[str, Any]] = []
+        for i in range(0, len(variants), BATCH):
+            lines = [f"{c} {p} . {r} {a} . . ." for c, p, r, a in variants[i:i + BATCH]]
+            by_input = {str(item.get("input")): item for item in self._post(VEP_REGION, {"variants": lines, **options}) or []}
+            out.extend(by_input.get(line) or {} for line in lines)
+        return out
 
     def colocated(self, variants: Sequence[Variant]) -> Dict[str, Dict[str, Any]]:
         """{"pos:ref:alt": known-variant record} for the variants Ensembl knows (others are absent)."""

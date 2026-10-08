@@ -72,6 +72,7 @@ nav:
       - VCF To 23andMe: components/vcf-to-23andme.md
       - AlphaGenome: components/alphagenome.md
       - Dataset Builders: components/dataset-builders.md
+      - Biomarker Discovery: components/discovery.md
       - Native And Third-Party: components/native-and-third-party.md
       - Legacy: components/legacy.md
   - Operations:

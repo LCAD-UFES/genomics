@@ -1,0 +1,80 @@
+# ═══════════════════════════════════════════════════════════════════
+# Longevity biomarker discovery — semi-synthetic starting point
+# ═══════════════════════════════════════════════════════════════════
+# genomics discovery simulate          # cohort (split, PCs) + planted phenotype
+# genomics discovery baseline          # knowledge-guided gene scan (the bar to beat)
+# scripts/ops/serve_llm.sh  &&  genomics discovery agent --episodes 8
+# genomics discovery verify my_hypothesis.yaml
+# Field reference: genomics config describe discovery
+
+cohort:
+  # Relative to the results root (GENOMICS_RESULTS_ROOT, default <repo>/results).
+  dir: discovery/cohorts/semi_synthetic_igf1r
+  name: semi_synthetic_igf1r
+  # Per-chromosome VCFs come from <dataset>/raw_variants/vcf_chromosomes/
+  # (`genomics data ensure-1kg-vcf --chromosomes all`); --vcf-dir overrides it.
+  dataset_id: 1kg_high_coverage
+  vcf_dir: null
+  chromosomes: [chr1, chr2, chr3, chr4, chr5, chr6, chr7, chr8, chr9, chr10, chr11,
+                chr12, chr13, chr14, chr15, chr16, chr17, chr18, chr19, chr20, chr21, chr22]
+  samples_table: null        # null: the 1000 Genomes 3,202-sample pedigree
+  phenotype_table: null      # real cohorts: TSV with columns sample, phenotype
+  founders_only: true        # drop children of in-cohort parents
+  holdout_fraction: 0.4      # sealed fold: whole families, stratified by superpopulation
+  seed: 13
+  pcs: 10
+  pca_markers_per_chromosome: 400
+  covariates: null           # default: PC1..PC10 + sex
+  phenotype:
+    name: long_lived
+    kind: binary
+    description: Semi-synthetic longevity status planted on 1000 Genomes genotypes
+
+# Remove this section (simulation: null) for a real cohort.
+simulation:
+  pathway: R-HSA-2428924     # Reactome "IGF1R signaling cascade"
+  n_causal_genes: 6
+  known_fraction: 0.5        # half in GenAge/LongevityMap genes (rediscovery), half novel
+  h2: 0.15                   # liability variance of the causal variants
+  c2: 0.05                   # liability variance of the ancestry confounder (the trap)
+  confounder: {EAS: 1.0, AFR: -0.5}
+  prevalence: 0.3
+  min_maf: 0.05
+  seed: 7
+
+environment:
+  query_budget: 60           # scan_gene = 1, scan_pathway = 1 per gene, test_variants = 1
+  max_check_calls: 6
+  scan_min_maf: 0.05
+  scan_flank: 10000
+  max_pathway_genes: 60
+
+reward:
+  statistics: 1.0            # hold-out replication (alpha-investing, one-sided)
+  knowledge: 0.5             # x statistics: chains variant -> gene -> pathway -> hallmark
+  novelty: 0.25              # replicated, linked genes absent from GenAge/LongevityMap
+  cost: 0.1                  # per full query budget used
+  invalid: 0.0
+  target_biomarkers: 5
+  alpha: 0.05
+  flank: 50000
+  min_maf: 0.01
+
+agent:
+  base_url: http://localhost:8000/v1   # vLLM / SGLang / Ollama (http://localhost:11434/v1)
+  model: Qwen/Qwen3.8-27B-FP8          # scripts/ops/serve_llm.sh serves it under this name
+  api_key_env: OPENAI_API_KEY
+  temperature: 0.6
+  max_tokens: 8192            # room for the reasoning before a tool call
+  max_turns: 40
+  max_tool_chars: 6000
+  keep_full_results: 6        # older tool results are shortened to fit the context window
+  old_result_chars: 600
+  enable_thinking: null       # false: no reasoning (faster first runs); null: the model's default
+  timeout: 3600               # seconds per reply
+  episodes: 1
+  log_dir: discovery/runs
+
+knowledge:
+  cache_dir: null            # default: results/cache/discovery
+  offline: false

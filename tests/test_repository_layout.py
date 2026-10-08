@@ -12,6 +12,7 @@ def test_canonical_config_layout_exists():
         "configs/workflows/non_longevous_dataset",
         "configs/workflows/longevity_dataset",
         "configs/workflows/alphagenome",
+        "configs/workflows/discovery",
         "configs/converters/vcf_to_23andme",
     ]
 
@@ -32,6 +33,7 @@ def test_canonical_config_layout_exists():
         "configs/workflows/non_longevous_dataset/default.yaml",
         "configs/workflows/longevity_dataset/default.yaml",
         "configs/workflows/alphagenome/default.yaml",
+        "configs/workflows/discovery/default.yaml",
         "configs/converters/vcf_to_23andme/default.yaml",
     ]
 

@@ -244,6 +244,26 @@ def training_feature() -> Feature:
     return feature
 
 
+def discovery_feature() -> Feature:
+    feature = Feature("discovery", "Longevity biomarker discovery", "genomics discovery: cohorts, verifier, baseline and LLM agent episodes")
+    feature.checks.append(package_check("pydantic", fix="pip install -e '.[visualizer]'", why="reads the discovery config"))
+    found = tool_version("bcftools")
+    feature.checks.append(Check("bcftools", OK if found else MISSING, found or "not on PATH (reads cohort genotypes from per-chromosome VCFs)",
+                                "conda install -c conda-forge -c bioconda bcftools"))
+    try:
+        from genomics.core.raw_variants import default_chromosomes, kg1000_vcf_name, raw_variant_chromosome_dir
+
+        directory = raw_variant_chromosome_dir()
+        present = [c for c in default_chromosomes() if (directory / kg1000_vcf_name(c)).exists()]
+        feature.checks.append(Check("1000 Genomes VCFs", OK if len(present) >= 22 else WARN, f"{len(present)} chromosomes in {directory}",
+                                    "genomics data ensure-1kg-vcf --chromosomes all   (~31 GB), or pass --vcf-dir"))
+    except Exception as exc:  # registry problems should not break the report
+        feature.checks.append(Check("1000 Genomes VCFs", WARN, str(exc)))
+    feature.checks.append(Check("web services", INFO, "HGNC, QuickGO, Reactome, KEGG, STRING, HAGR (GenAge, LongevityMap), Ensembl (VEP, AlphaMissense) "
+                                "and GTEx are queried on first use and cached; an LLM policy needs an OpenAI-compatible server (vLLM, SGLang, Ollama)"))
+    return feature
+
+
 def hardware_section() -> Dict[str, Any]:
     gpu_rows = gpus()
     return {
@@ -274,7 +294,7 @@ def storage_section() -> Dict[str, Any]:
 
 
 def report(include_local: bool = True, backend: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    features = [core_feature(), import_feature(), structures_feature(), alphagenome_feature(include_local, backend), training_feature()]
+    features = [core_feature(), import_feature(), structures_feature(), alphagenome_feature(include_local, backend), training_feature(), discovery_feature()]
     return {
         "genomics": dist_version("genomics"),
         "features": [{**asdict(f), "status": f.status} for f in features],

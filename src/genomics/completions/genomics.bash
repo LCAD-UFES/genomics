@@ -12,7 +12,7 @@ _genomics_completion()
         cword=$COMP_CWORD
     fi
 
-    local commands="visualize doctor audit-configs audit-data data config convert snp-ancestry genomes-analyzer dataset-builders alphagenome genotype variant references completion"
+    local commands="visualize doctor audit-configs audit-data data config convert snp-ancestry genomes-analyzer dataset-builders alphagenome genotype variant discovery references completion"
     local config="describe schema validate"
     local genotype="prepare-cache split train test search stability confidence-intervals evaluate pca-variance compare-aligned-signals workbench sync-bcftools-artifacts single-gene-screen"
     local variant="materialize train evaluate analyze-counts"
@@ -25,6 +25,7 @@ _genomics_completion()
     local completion="bash"
     local references="ensure-grch38"
     local data="ensure-1kg-vcf"
+    local discovery="prepare simulate verify baseline agent schema hallmarks"
 
     _genomics_filedir()
     {
@@ -77,10 +78,23 @@ _genomics_completion()
                 materialize|analyze-counts) _genomics_filedir; return ;;
             esac
             ;;
+        discovery)
+            if [[ ${cword} -eq 2 ]]; then COMPREPLY=( $(compgen -W "$discovery" -- "$cur") ); return; fi
+            case "${prev}" in
+                --config) _genomics_yaml_configs; return ;;
+                --vcf-dir) _genomics_filedir -d; return ;;
+            esac
+            case "${words[2]}" in
+                prepare|simulate) COMPREPLY=( $(compgen -W "--config --vcf-dir --force" -- "$cur") ); return ;;
+                verify) if [[ ${cur} == -* ]]; then COMPREPLY=( $(compgen -W "--config --no-statistics" -- "$cur") ); else _genomics_filedir; fi; return ;;
+                baseline) COMPREPLY=( $(compgen -W "--config" -- "$cur") ); return ;;
+                agent) COMPREPLY=( $(compgen -W "--config --base-url --model --episodes --parallel" -- "$cur") ); return ;;
+            esac
+            ;;
         config)
             if [[ ${cword} -eq 2 ]]; then COMPREPLY=( $(compgen -W "$config" -- "$cur") ); return; fi
             case "${words[2]}" in
-                describe|schema) COMPREPLY=( $(compgen -W "genotype variant" -- "$cur") ); return ;;
+                describe|schema) COMPREPLY=( $(compgen -W "discovery genotype variant" -- "$cur") ); return ;;
                 validate) _genomics_yaml_configs; return ;;
             esac
             ;;

@@ -25,6 +25,7 @@ report on its **System** page.
 | **Import a dataset** from a phased VCF | `[visualizer]` | `bcftools`, `samtools` (htslib) | – | only when the VCF/FASTA are URLs (regions are streamed) |
 | **AlphaGenome predictions** (prediction jobs, reference tracks, Perturbation Lab, track catalog) | `[visualizer]` (AlphaGenome client, Python ≥ 3.10) | one backend: hosted API key, a remote server, or a [local server](#alphagenome-on-your-own-gpu) | none for the hosted API; an NVIDIA GPU for a local server | hosted API or the server's address |
 | **Train / evaluate** models, Perturbation Lab scoring | `[genotype]` (`torch`, `scikit-learn`, `scipy`, `pydantic`, …) | `bcftools` for the training-axis alignment | an NVIDIA GPU is strongly recommended; 16 GB+ RAM | – |
+| **Biomarker discovery** (`genomics discovery`) | `[visualizer]` (`pydantic`) | `bcftools`; per-chromosome 1000 Genomes VCFs (`genomics data ensure-1kg-vcf --chromosomes all`, ~31 GB) or your cohort's; an OpenAI-compatible LLM server for `agent` | any machine for the verifier and baseline; a GPU (e.g. one DGX Spark) to serve a small model | HGNC, QuickGO, Reactome, KEGG, STRING, HAGR, Ensembl, GTEx (cached after first use) |
 
 Install commands for each column are in [Installation](installation.md). In short:
 

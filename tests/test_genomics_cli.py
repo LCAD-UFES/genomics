@@ -446,7 +446,7 @@ def test_doctor_reports_every_feature(capsys):
     args = genomics_cli.build_parser().parse_args(["doctor", "--json", "--no-local-server"])
     assert args.func(args) == 0
     data = json.loads(capsys.readouterr().out)
-    assert [f["key"] for f in data["features"]] == ["core", "import", "structures", "alphagenome", "training"]
+    assert [f["key"] for f in data["features"]] == ["core", "import", "structures", "alphagenome", "training", "discovery"]
     assert data["features"][0]["status"] == "ok"
     assert all({"name", "status", "detail", "fix"} <= set(c) for f in data["features"] for c in f["checks"])
     assert "data root (GENOMICS_DATA_ROOT)" in data["storage"]["locations"]
@@ -468,3 +468,13 @@ def test_alphagenome_server_commands_parse():
     assert args.action == "setup" and args.jax == "cuda13" and args.dry_run
     done = subprocess.run([sys.executable, "-m", "genomics", "alphagenome", "server", "--help"], capture_output=True, text=True)
     assert done.returncode == 0 and "setup" in done.stdout and "check" in done.stdout
+
+
+def test_discovery_cli_help_and_config_kind(capsys):
+    with pytest.raises(SystemExit) as exc:
+        genomics_cli.main(["discovery", "--help"])
+    assert exc.value.code == 0
+    assert "simulate" in capsys.readouterr().out
+    assert genomics_cli.main(["config", "validate", str(Path(__file__).resolve().parents[1] / "configs/workflows/discovery/default.yaml")]) == 0
+    assert genomics_cli.main(["discovery", "schema"]) == 0
+    assert json.loads(capsys.readouterr().out.split("\n", 1)[1])["required"] == ["biomarkers", "mechanism"]

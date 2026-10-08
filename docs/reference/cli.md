@@ -27,6 +27,7 @@ Without `--port` the visualizer uses 8780, or the next free port if 8780 is take
 | `audit-configs` | Check configs for legacy paths and active/inactive status |
 | `audit-data` | Validate registered dataset paths and expected artifacts |
 | `config ...` | Describe, validate, and export typed config schemas |
+| `discovery ...` | Neurosymbolic discovery of longevity biomarkers: cohorts, verifier, baseline, LLM agent (see [Biomarker Discovery](../components/discovery.md)) |
 | `completion bash` | Print Bash completion script |
 | `data ensure-1kg-vcf` | Download 1000 Genomes high-coverage chromosome VCFs into the canonical dataset layout |
 | `references ensure-grch38` | Download/register the canonical full GRCh38 FASTA |
@@ -62,6 +63,21 @@ genomics completion bash
 `genomics audit-configs` checks active genotype and variant transformer configs for legacy dataset paths and result/cache migration status. Use `--fail-on-active-legacy` as the normal gate for new runs.
 
 `genomics audit-data` validates registered dataset IDs. Add `--check-bcftools-chain` before aligned genotype runs that use `alignment_mapping: bcftools_chain`.
+
+## Discovery Commands
+
+```bash
+genomics discovery prepare  [--config C] [--vcf-dir DIR] [--force]   # cohort: samples, family-aware split, ancestry PCs (+ phenotype_table)
+genomics discovery simulate [--config C] [--vcf-dir DIR] [--force]   # plant a semi-synthetic phenotype (prepares first if needed)
+genomics discovery verify HYPOTHESIS.yaml [--config C] [--no-statistics]
+genomics discovery baseline [--config C]                             # knowledge-guided gene scan
+genomics discovery agent [--config C] [--base-url URL] [--model NAME] [--episodes N] [--parallel K]
+genomics discovery schema                                            # hypothesis JSON schema
+genomics discovery hallmarks                                         # hallmarks of aging and their GO/Reactome anchors
+```
+
+`--config` defaults to `configs/workflows/discovery/default.yaml`. `verify` exits with 2 for an invalid hypothesis. `agent`
+talks to any OpenAI-compatible server (vLLM, SGLang, llama.cpp, Ollama) and writes one JSONL log per episode to `agent.log_dir` (with a `.partial.json` checkpoint after every turn). `--parallel K` runs K episodes at once; the server batches them.
 
 ## Genotype Commands
 

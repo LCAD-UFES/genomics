@@ -22,6 +22,15 @@ class ConfigSchemaSpec:
 
 
 CONFIG_SCHEMA_SPECS: Dict[str, ConfigSchemaSpec] = {
+    "discovery": ConfigSchemaSpec(
+        kind="discovery",
+        title="Longevity Biomarker Discovery",
+        model_module="genomics.discovery.config",
+        model_name="DiscoveryConfig",
+        loader_module="genomics.discovery.config",
+        loader_name="load_config",
+        path_markers=("configs/workflows/discovery/", "/workflows/discovery/"),
+    ),
     "genotype": ConfigSchemaSpec(
         kind="genotype",
         title="Genotype-Based Predictor",

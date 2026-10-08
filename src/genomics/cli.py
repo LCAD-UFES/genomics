@@ -987,6 +987,71 @@ def cmd_config_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+# ----------------------------------------------------------------------------- discovery
+def _discovery_config(args: argparse.Namespace):
+    from genomics.discovery.config import load_config
+    from genomics.workspace import repo_root
+
+    path = args.config or repo_root() / "configs/workflows/discovery/default.yaml"
+    return load_config(Path(path))
+
+
+def cmd_discovery_prepare(args: argparse.Namespace) -> int:
+    from genomics.discovery.run import prepare
+
+    prepare(_discovery_config(args), args.vcf_dir, force=args.force)
+    return 0
+
+
+def cmd_discovery_simulate(args: argparse.Namespace) -> int:
+    from genomics.discovery.run import simulate
+
+    simulate(_discovery_config(args), args.vcf_dir, force=args.force)
+    return 0
+
+
+def cmd_discovery_verify(args: argparse.Namespace) -> int:
+    from genomics.discovery.run import verify
+
+    result = verify(_discovery_config(args), args.hypothesis, statistics=not args.no_statistics)
+    print(json.dumps(result, indent=2, default=str))
+    return 0 if result["valid"] else 2
+
+
+def cmd_discovery_baseline(args: argparse.Namespace) -> int:
+    from genomics.discovery.run import run_baseline
+
+    print(json.dumps(run_baseline(_discovery_config(args)), indent=2, default=str))
+    return 0
+
+
+def cmd_discovery_agent(args: argparse.Namespace) -> int:
+    from genomics.discovery.run import run_agent
+
+    cfg = _discovery_config(args)
+    if args.base_url:
+        cfg.agent.base_url = args.base_url
+    if args.model:
+        cfg.agent.model = args.model
+    out = run_agent(cfg, args.episodes, parallel=args.parallel)
+    print(json.dumps({"log_dir": out["log_dir"], "rewards": [e["reward"] for e in out["episodes"]]}, indent=2))
+    return 0
+
+
+def cmd_discovery_schema(args: argparse.Namespace) -> int:
+    from genomics.discovery.hypothesis import json_schema
+
+    print(json.dumps(json_schema(), indent=2))
+    return 0
+
+
+def cmd_discovery_hallmarks(args: argparse.Namespace) -> int:
+    from genomics.discovery.hallmarks import describe
+
+    print(json.dumps(describe(), indent=2))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="CLI comum para pipelines de pesquisa genômica")
     subparsers = parser.add_subparsers(dest="command", required=True)
@@ -1047,15 +1112,15 @@ def build_parser() -> argparse.ArgumentParser:
     config = subparsers.add_parser("config", help="Describe and validate typed config files")
     config_sub = config.add_subparsers(dest="config_command", required=True)
     config_describe = config_sub.add_parser("describe", help="Describe fields for a config kind")
-    config_describe.add_argument("kind", choices=["genotype", "variant"])
+    config_describe.add_argument("kind", choices=["discovery", "genotype", "variant"])
     config_describe.add_argument("--json", action="store_true")
     config_describe.set_defaults(func=cmd_config_describe)
     config_schema = config_sub.add_parser("schema", help="Print JSON schema for a config kind")
-    config_schema.add_argument("kind", choices=["genotype", "variant"])
+    config_schema.add_argument("kind", choices=["discovery", "genotype", "variant"])
     config_schema.set_defaults(func=cmd_config_schema)
     config_validate = config_sub.add_parser("validate", help="Validate a typed YAML config")
     config_validate.add_argument("config", type=Path)
-    config_validate.add_argument("--kind", choices=["genotype", "variant"], default=None)
+    config_validate.add_argument("--kind", choices=["discovery", "genotype", "variant"], default=None)
     config_validate.add_argument("--json", action="store_true")
     config_validate.set_defaults(func=cmd_config_validate)
 
@@ -1193,6 +1258,42 @@ def build_parser() -> argparse.ArgumentParser:
     agsrv = alphagenome_sub.add_parser("server", help="Run AlphaGenome on this machine's GPU (setup | start | check)", description=local_server.DESCRIPTION)
     local_server.add_arguments(agsrv)
     agsrv.set_defaults(func=cmd_alphagenome_server)
+
+    discovery = subparsers.add_parser("discovery", help="Neurosymbolic discovery of longevity biomarkers (cohorts, verifier, agents)")
+    discovery_sub = discovery.add_subparsers(dest="discovery_command", required=True)
+
+    def _discovery_args(p: argparse.ArgumentParser) -> None:
+        p.add_argument("--config", type=Path, default=None, help="Discovery config (default: configs/workflows/discovery/default.yaml)")
+
+    dsc_prepare = discovery_sub.add_parser("prepare", help="Build a cohort: samples, family-aware split, ancestry PCs (+ a real phenotype table)")
+    _discovery_args(dsc_prepare)
+    dsc_prepare.add_argument("--vcf-dir", default=None, help="Directory of per-chromosome VCFs (overrides the config)")
+    dsc_prepare.add_argument("--force", action="store_true", help="Rebuild an existing cohort")
+    dsc_prepare.set_defaults(func=cmd_discovery_prepare)
+    dsc_sim = discovery_sub.add_parser("simulate", help="Plant a semi-synthetic longevity phenotype (prepares the cohort first if needed)")
+    _discovery_args(dsc_sim)
+    dsc_sim.add_argument("--vcf-dir", default=None, help="Directory of per-chromosome VCFs (overrides the config)")
+    dsc_sim.add_argument("--force", action="store_true", help="Rebuild the cohort before simulating")
+    dsc_sim.set_defaults(func=cmd_discovery_simulate)
+    dsc_verify = discovery_sub.add_parser("verify", help="Score a hypothesis (YAML/JSON): validity, knowledge edges, hold-out replication, reward")
+    _discovery_args(dsc_verify)
+    dsc_verify.add_argument("hypothesis", type=Path)
+    dsc_verify.add_argument("--no-statistics", action="store_true", help="Validity and knowledge only (no hold-out tests)")
+    dsc_verify.set_defaults(func=cmd_discovery_verify)
+    dsc_base = discovery_sub.add_parser("baseline", help="Run the knowledge-guided gene-scan baseline policy")
+    _discovery_args(dsc_base)
+    dsc_base.set_defaults(func=cmd_discovery_baseline)
+    dsc_agent = discovery_sub.add_parser("agent", help="Run LLM episodes against an OpenAI-compatible server (vLLM, SGLang, Ollama)")
+    _discovery_args(dsc_agent)
+    dsc_agent.add_argument("--base-url", default=None)
+    dsc_agent.add_argument("--model", default=None)
+    dsc_agent.add_argument("--episodes", type=int, default=None)
+    dsc_agent.add_argument("--parallel", type=int, default=1, help="Episodes run concurrently (the server batches them)")
+    dsc_agent.set_defaults(func=cmd_discovery_agent)
+    dsc_schema = discovery_sub.add_parser("schema", help="Print the hypothesis JSON schema")
+    dsc_schema.set_defaults(func=cmd_discovery_schema)
+    dsc_hall = discovery_sub.add_parser("hallmarks", help="Print the hallmarks of aging and their GO/Reactome anchors")
+    dsc_hall.set_defaults(func=cmd_discovery_hallmarks)
 
     genotype = subparsers.add_parser("genotype", help="Pipeline genotype_based_predictor")
     genotype_sub = genotype.add_subparsers(dest="genotype_command", required=True)
