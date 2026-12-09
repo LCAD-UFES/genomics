@@ -1,0 +1,64 @@
+"""Track selection on AlphaGenome 2 predictions: v2 names the biosample column
+``biosample_curie`` (v1: ``ontology_curie``) and a condition answers several tracks per strand."""
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("torch")
+
+from genomics.predictors.genotype_based.config import PipelineConfig  # noqa: E402
+from genomics.predictors.genotype_based.data.processed_dataset import ProcessedGenomicDataset  # noqa: E402
+
+
+class _Base:
+    dataset_metadata = {"individuals": ["S1"], "individuals_pedigree": {"S1": {"superpopulation": "A"}}}
+
+    def __len__(self):
+        return 1
+
+    def __getitem__(self, idx):
+        return {}, {"superpopulation": "A"}
+
+
+V2_RNA = [  # as predict-dataset --api-version 2 --track-filter observed stores them
+    {"biosample_curie": "UBERON:0002113", "strand": "+", "Assay title": "polyA plus RNA-seq"},
+    {"biosample_curie": "UBERON:0002113", "strand": "-", "Assay title": "polyA plus RNA-seq"},
+    {"biosample_curie": "UBERON:0002113", "strand": "-", "Assay title": "total RNA-seq"},
+    {"biosample_curie": "UBERON:0002113", "strand": ".", "Assay title": "polyA plus RNA-seq"},
+    {"biosample_curie": "UBERON:0002107", "strand": "-", "Assay title": "total RNA-seq"},
+]
+
+
+def _dataset(tmp_path, **dataset_input):
+    config = PipelineConfig.model_validate({
+        "dataset_input": {"dataset_dir": str(tmp_path), "alphagenome_outputs": ["rna_seq"],
+                          "tensor_layout": "raw_center_crop", **dataset_input},
+        "output": {"prediction_target": "superpopulation", "known_classes": ["A"]},
+    })
+    return ProcessedGenomicDataset(_Base(), config, normalization_params={"mean": 0.0, "std": 1.0},
+                                   compute_normalization=False)
+
+
+def test_ontology_filter_reads_v2_biosample_curie(tmp_path):
+    ds = _dataset(tmp_path, ontology_terms=["UBERON:0002113"], track_strands=["-"], alphagenome_api_version="2",
+                  predictions_dir_suffix="_v2")
+    assert ds._filter_track_indices("rna_seq", V2_RNA) == [1, 2]
+    ds = _dataset(tmp_path, ontology_terms=["UBERON:0002107", "UBERON:0002113"])
+    assert ds._filter_track_indices("rna_seq", V2_RNA) == [0, 1, 2, 3, 4]
+    with pytest.raises(ValueError, match="Nenhuma track"):
+        _dataset(tmp_path, ontology_terms=["CL:9999999"])._filter_track_indices("rna_seq", V2_RNA)
+
+
+def test_v1_metadata_still_selected(tmp_path):
+    v1 = [{"ontology_curie": "CL:1", "strand": "+"}, {"ontology_curie": "CL:2", "strand": "+"}]
+    assert _dataset(tmp_path, ontology_terms=["CL:2"])._filter_track_indices("rna_seq", v1) == [1]
+
+
+def test_fallback_metadata_path_uses_predictions_suffix(tmp_path):
+    import json
+
+    d = tmp_path / "individuals" / "S1" / "windows" / "G" / "predictions_H1_v2"
+    d.mkdir(parents=True)
+    (d / "rna_seq_metadata.json").write_text(json.dumps({"metadata": V2_RNA}), encoding="utf-8")
+    ds = _dataset(tmp_path, predictions_dir_suffix="_v2", alphagenome_api_version="2")
+    assert ds._load_prediction_track_metadata("S1", "G", "H1", "rna_seq") == V2_RNA

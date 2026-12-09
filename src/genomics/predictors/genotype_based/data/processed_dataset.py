@@ -1008,9 +1008,11 @@ class ProcessedGenomicDataset(Dataset):
         indices = list(range(len(track_metadata)))
         if self.ontology_terms:
             requested = set(self.ontology_terms)
-            indices = [i for i in indices if track_metadata[i].get("ontology_curie") in requested]
+            # v1 names the biosample column ontology_curie, AlphaGenome 2 biosample_curie
+            curie = lambda m: m.get("ontology_curie") or m.get("biosample_curie")  # noqa: E731
+            indices = [i for i in indices if curie(track_metadata[i]) in requested]
             if not indices:
-                available = sorted({m.get("ontology_curie", "") for m in track_metadata})
+                available = sorted({curie(m) or "" for m in track_metadata})
                 raise ValueError(f"Nenhuma track para {sorted(requested)} em {output_type}. Disponíveis: {available}")
         if strands:
             wanted = set(strands)
@@ -1043,7 +1045,7 @@ class ProcessedGenomicDataset(Dataset):
             / sample_id
             / "windows"
             / window_name
-            / f"predictions_{haplotype}"
+            / f"predictions_{haplotype}{self.config.dataset_input.predictions_dir_suffix or ''}"
             / f"{output_type}_metadata.json"
         )
         if not metadata_path.exists():
