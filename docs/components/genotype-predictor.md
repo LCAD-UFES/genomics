@@ -983,6 +983,25 @@ within-stratum AUCs) and a permutation test that shuffles labels inside each str
 AUC is what recognising the strata alone yields, and its p-value says whether the model does
 better than that.
 
+**Does AlphaGenome add anything? Genotype-only arm and paired comparison.** The same network
+trained with `dataset_input.feature_mode: masks_only` (with `indel_include_valid_mask` and
+`indel_include_snp_mask`) sees only the variant masks -- which allele each haplotype carries --
+and no AlphaGenome value: it is the genotype-only neural baseline, and every control above
+applies to it unchanged. Comparing it with the AlphaGenome arm (`signals_and_masks` or
+`signals_only`) trained on the same split:
+
+```bash
+python -m genomics.predictors.genotype_based.analysis.compare_models \
+    --a RUN_AG/test_best_accuracy_predictions.csv --b RUN_GENO/test_best_accuracy_predictions.csv \
+    --a-val RUN_AG/val_best_accuracy_predictions.csv --b-val RUN_GENO/val_best_accuracy_predictions.csv \
+    --dataset-dir DATA --split-index CACHE/split_index.json --target TARGET \
+    --covariates age,sex,cohort,anc_afr,anc_nam,anc_eas --output compare.json
+```
+
+reports both models' metrics on the common test samples and the difference A - B, raw and
+adjusted (covariates + A against covariates + B, each built as in the covariate baseline), with
+a paired bootstrap interval and a permutation p-value that swaps each sample's two predictions.
+
 ## Useful Subcommands
 
 | Command | Purpose |

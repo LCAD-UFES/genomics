@@ -97,8 +97,13 @@ def covariate_baseline(
     n_bootstrap: int = 1000,
     n_permutations: int = 1000,
     seed: int = 0,
+    return_test_proba: bool = False,
 ) -> Dict[str, Any]:
-    """Baseline and increment; see the module docstring. ``labels`` maps sample -> class."""
+    """Baseline and increment; see the module docstring. ``labels`` maps sample -> class.
+
+    ``return_test_proba`` adds ``"test_proba"``: the test sample ids, class indices and the
+    probabilities of the covariate-only and covariate + genetic models (for model comparisons).
+    """
     classes = (val_predictions or test_predictions or {}).get("classes") or sorted({str(v) for v in labels.values()})
     index = {c: i for i, c in enumerate(classes)}
 
@@ -162,6 +167,11 @@ def covariate_baseline(
         "covariates_plus_genetic": _metrics(y_test, p_full, classes),
     })
     observed = {k: result["covariates_plus_genetic"][k] - result["covariates_only"][k] for k in ("auc", "log_loss", "accuracy")}
+    if return_test_proba:
+        result["test_proba"] = {"sample_ids": list(test_ids), "y": y_test.tolist(),
+                                "covariates_only": p_ref.tolist(), "covariates_plus_genetic": p_full.tolist()}
+    if n_bootstrap <= 0 and n_permutations <= 0:
+        return result
 
     rng = np.random.default_rng(seed)
     boot = {k: [] for k in observed}

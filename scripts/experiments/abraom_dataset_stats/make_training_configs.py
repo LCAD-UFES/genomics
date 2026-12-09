@@ -15,6 +15,20 @@ negctl     plain, but only the melanocyte condition: a tissue with no expected l
            target, so what it predicts is ancestry/structure, not biology
 =========  ================================================================================
 
+Every target x variant is written for three input arms of the same CNN2, same split:
+
+==============  ==================================================================  =========
+arm             input per haplotype                                                  file
+==============  ==================================================================  =========
+signals         AlphaGenome 2 tracks only (``feature_mode: signals_only``)          <output>_*
+masks           variant masks only: indel, valid and SNP masks, i.e. which allele   genotype_*
+                each haplotype carries -- no AlphaGenome value (``masks_only``)
+signals+masks   both (``signals_and_masks``)                                         <output>+masks_*
+==============  ==================================================================  =========
+
+``masks`` is the genotype-only neural baseline: AlphaGenome adds something when
+``signals+masks`` beats ``genotype`` under the same controls (``compare_models.py``).
+
 Targets: ``hipertensao_c_4`` (self-reported hypertension, binary) and ``ureia_resid`` (urea,
 log, residualized on age/sex/cohort/ancestry with a training-only fit -- option 2).
 
@@ -51,6 +65,14 @@ TARGETS = {
     },
 }
 STRANDED = {"rna_seq": ["-"], "dnase": None, "chip_histone": None}
+#: indel (ins, del) + valid + SNP masks per haplotype; without the SNP mask the masks would
+#: only mark indels and carry no SNP allele
+MASK_ROWS = 4
+ARMS = {
+    "signals": {"feature_mode": "signals_only"},
+    "masks": {"feature_mode": "masks_only", "indel_include_valid_mask": True, "indel_include_snp_mask": True},
+    "signals+masks": {"feature_mode": "signals_and_masks", "indel_include_valid_mask": True, "indel_include_snp_mask": True},
+}
 
 
 def rows_per_haplotype(dataset_dir: Path, output: str, conditions, strands) -> int:
@@ -142,7 +164,23 @@ def main() -> None:
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     written = []
-    for output in [o.strip() for o in args.outputs.split(",") if o.strip()]:
+
+    def write(name, cfg, note):
+        cfg["metadata"] = {"note": f"ABraOM/SABE NOTCH1, {note}; written by make_training_configs.py"}
+        path = args.out_dir / f"{name}.yaml"
+        path.write_text(yaml.safe_dump(cfg, sort_keys=False, allow_unicode=True), encoding="utf-8")
+        written.append(path)
+
+    def arm(cfg, arm_name, signal_rows):
+        cfg = json.loads(json.dumps(cfg))
+        cfg["dataset_input"].update(ARMS[arm_name])
+        rows = {"signals": signal_rows, "masks": MASK_ROWS, "signals+masks": signal_rows + MASK_ROWS}[arm_name]
+        cfg["model"]["cnn2"]["kernel_stage1"][0] = rows
+        cfg["model"]["cnn2"]["stride_stage1"][0] = rows
+        return cfg
+
+    outputs = [o.strip() for o in args.outputs.split(",") if o.strip()]
+    for output in outputs:
         strands = STRANDED[output]
         rows = rows_per_haplotype(Path(args.dataset_dir), output, CONDITIONS, strands)
         rows_neg = rows_per_haplotype(Path(args.dataset_dir), output, NEGATIVE_CONTROL, strands)
@@ -153,17 +191,18 @@ def main() -> None:
         for tname, target in TARGETS.items():
             cfg = base_config(args.dataset_dir, output, CONDITIONS, rows, strands)
             cfg["output"] = json.loads(json.dumps(target))
-            runs = variants(cfg, CONDITIONS)
+            for vname, c in variants(cfg, CONDITIONS).items():
+                write(f"{output}_{tname}_{vname}", arm(c, "signals", rows), f"AlphaGenome 2 {output}, {tname}, {vname}")
+                write(f"{output}+masks_{tname}_{vname}", arm(c, "signals+masks", rows),
+                      f"AlphaGenome 2 {output} + variant masks, {tname}, {vname}")
+                if output == outputs[0]:  # the genotype-only arm does not depend on the output
+                    write(f"genotype_{tname}_{vname}", arm(c, "masks", rows),
+                          f"variant masks only (no AlphaGenome), {tname}, {vname}")
             if rows_neg:  # e.g. melanocyte DNase is only imputed in AlphaGenome 2: no negative control
                 neg = base_config(args.dataset_dir, output, NEGATIVE_CONTROL, rows_neg, strands)
                 neg["output"] = json.loads(json.dumps(target))
-                runs["negctl"] = neg
-            for vname, c in runs.items():
-                c["metadata"] = {"note": f"ABraOM/SABE NOTCH1, AlphaGenome 2 {output}, target {tname}, variant {vname}; "
-                                         f"written by make_training_configs.py"}
-                path = args.out_dir / f"{output}_{tname}_{vname}.yaml"
-                path.write_text(yaml.safe_dump(c, sort_keys=False, allow_unicode=True), encoding="utf-8")
-                written.append(path)
+                write(f"{output}_{tname}_negctl", arm(neg, "signals", rows_neg),
+                      f"AlphaGenome 2 {output}, melanocyte only (negative control), {tname}")
     for p in written:
         print(p)
 

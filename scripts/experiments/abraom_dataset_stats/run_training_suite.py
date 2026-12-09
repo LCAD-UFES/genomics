@@ -9,10 +9,13 @@ For every config written by ``make_training_configs.py`` (default: all of
 2. evaluation of the best-accuracy checkpoint on the test split
    (``test_best_accuracy_predictions.csv``);
 3. option 1 -- ``covariate_baseline``: covariates alone vs covariates + the network's score;
-4. option 4 -- ``stratified_evaluation`` by cohort and ancestry tertile.
+4. option 4 -- ``stratified_evaluation`` by cohort and ancestry tertile;
+5. does AlphaGenome add anything? ``compare_models`` pairs every AlphaGenome arm
+   (``<output>_*`` and ``<output>+masks_*``) with the genotype-only arm (``genotype_*``) of the
+   same target and variant, raw and adjusted for the covariates.
 
 Results go to each run directory; ``data/abraom/training_summary.tsv`` collects one row per
-run (aggregate numbers only). Run from the repository root with an environment that has the
+run and ``data/abraom/model_comparisons.tsv`` one row per comparison (aggregate numbers only). Run from the repository root with an environment that has the
 ``genotype`` extra (torch, scikit-learn).
 
     python scripts/experiments/abraom_dataset_stats/run_training_suite.py [--only rna_seq_ureia_resid]
@@ -26,6 +29,7 @@ import sys
 from pathlib import Path
 
 COVARIATES = "age,sex,cohort,anc_afr,anc_nam,anc_eas"
+TARGET_NAMES = ("hipertensao", "ureia_resid")  # as in make_training_configs.TARGETS
 STRATA = "cohort,anc_afr"
 
 
@@ -40,6 +44,7 @@ def main() -> None:
     ap.add_argument("--configs", type=Path, default=Path("data/abraom/training_configs"))
     ap.add_argument("--only", default="", help="substring a config name must contain")
     ap.add_argument("--summary", type=Path, default=Path("data/abraom/training_summary.tsv"))
+    ap.add_argument("--comparisons", type=Path, default=Path("data/abraom/model_comparisons.tsv"))
     args = ap.parse_args()
 
     from genomics.predictors.genotype_based.config import (
@@ -47,6 +52,7 @@ def main() -> None:
     )
 
     rows = []
+    runs = {}  # config stem -> (config, run_dir, label args)
     for cfg_path in sorted(args.configs.glob("*.yaml")):
         if args.only and args.only not in cfg_path.stem:
             continue
@@ -69,6 +75,7 @@ def main() -> None:
         target = config.output.prediction_target
         label_args = (["--labels", run_dir / "residualized_target.json"]
                       if target in config.output.residualized_targets else ["--target", target])
+        runs[cfg_path.stem] = (config, run_dir, label_args, cache)
         base_out, strat_out = run_dir / "covariate_baseline.json", run_dir / "stratified_evaluation.json"
         if val_csv.exists() and test_csv.exists():
             run([sys.executable, "-m", "genomics.predictors.genotype_based.analysis.covariate_baseline",
@@ -106,6 +113,51 @@ def main() -> None:
             writer.writeheader()
             writer.writerows(rows)
         print(f"summary -> {args.summary}")
+
+    # does AlphaGenome add anything beyond the genotype? AlphaGenome arms vs genotype-only arm
+    comparisons = []
+    for stem, (config, run_dir, label_args, cache) in sorted(runs.items()):
+        if stem.startswith("genotype_") or stem.endswith("_negctl"):
+            continue
+        # "<arm>_<target>_<variant>", the arm itself may contain underscores (rna_seq, chip_histone)
+        cut = min((stem.find(f"_{t}_") for t in TARGET_NAMES if f"_{t}_" in stem), default=-1)
+        if cut < 0:
+            continue
+        rest = stem[cut + 1:]
+        baseline = runs.get(f"genotype_{rest}")
+        if baseline is None:
+            continue
+        a_dir, b_dir = run_dir, baseline[1]
+        files = [a_dir / "test_best_accuracy_predictions.csv", b_dir / "test_best_accuracy_predictions.csv",
+                 a_dir / "val_best_accuracy_predictions.csv", b_dir / "val_best_accuracy_predictions.csv"]
+        if not all(f.exists() for f in files):
+            continue
+        out = args.comparisons.parent / "comparisons" / f"{stem}__vs__genotype_{rest}.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        run([sys.executable, "-m", "genomics.predictors.genotype_based.analysis.compare_models",
+             "--a", files[0], "--b", files[1], "--a-val", files[2], "--b-val", files[3],
+             "--dataset-dir", config.dataset_input.dataset_dir, "--split-index", cache / "split_index.json",
+             *label_args, "--covariates", COVARIATES, "--output", out], args.configs / "comparisons.log")
+        if out.exists():
+            c = json.loads(out.read_text(encoding="utf-8"))
+            row = {"a": stem, "b": f"genotype_{rest}"}
+            for kind in ("raw", "adjusted"):
+                if kind in c:
+                    d = c[kind]["a_minus_b"]["auc"]
+                    row.update({f"{kind}_auc_a": c[kind]["a"]["auc"], f"{kind}_auc_b": c[kind]["b"]["auc"],
+                                f"{kind}_delta_auc": d["estimate"], f"{kind}_ci95": d.get("ci95"),
+                                f"{kind}_p": d.get("permutation_p")})
+            comparisons.append(row)
+            print("  ", row, flush=True)
+    if comparisons:
+        import csv
+
+        keys = sorted({k for r in comparisons for k in r}, key=lambda k: (k not in ("a", "b"), k))
+        with open(args.comparisons, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=keys, delimiter="\t")
+            writer.writeheader()
+            writer.writerows(comparisons)
+        print(f"comparisons -> {args.comparisons}")
 
 
 if __name__ == "__main__":

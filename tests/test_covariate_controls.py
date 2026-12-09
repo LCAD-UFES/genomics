@@ -229,3 +229,53 @@ def test_covariate_baseline_without_predictions_is_the_baseline_alone(tmp_path):
     records, labels, splits, _, _ = _baseline_inputs(tmp_path, True)
     out = covariate_baseline(records, labels, splits, ["age", "sex"])
     assert "covariates_only_fit_on_train" in out and "increment" not in out
+
+
+# ---------------------------------------------------------------------------
+# paired comparison of two models (AlphaGenome arm vs genotype-only arm)
+# ---------------------------------------------------------------------------
+
+def _write_preds(path, ids, labels, score):
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("sample_id,target,predicted,prob_0,prob_1\n")
+        for s in ids:
+            p1 = 1 / (1 + np.exp(-score[s]))
+            f.write(f"{s},{labels[s]},{int(p1 > 0.5)},{1 - p1},{p1}\n")
+    return path
+
+
+def test_compare_models_raw_and_adjusted(tmp_path):
+    from genomics.predictors.genotype_based.analysis.compare_models import compare_predictions, main
+    from genomics.predictors.genotype_based.analysis.covariate_baseline import load_predictions
+
+    records, labels, splits, _, _ = _baseline_inputs(tmp_path, True)
+    rng = np.random.default_rng(5)
+    # recover the informative genetic score from the label-generating process: refit it here
+    ids = sorted(records)
+    good = {s: (2.0 if labels[s] == "1" else -2.0) + float(rng.normal(0, 1.5)) for s in ids}
+    noise = {s: float(rng.normal()) for s in ids}
+    a = _write_preds(tmp_path / "a_test.csv", splits["test"], labels, good)
+    b = _write_preds(tmp_path / "b_test.csv", splits["test"], labels, noise)
+    av = _write_preds(tmp_path / "a_val.csv", splits["val"], labels, good)
+    bv = _write_preds(tmp_path / "b_val.csv", splits["val"], labels, noise)
+
+    raw = compare_predictions(load_predictions(a), load_predictions(b), n_bootstrap=200, n_permutations=200)
+    assert raw["a_minus_b"]["auc"]["estimate"] > 0.2
+    assert raw["a_minus_b"]["auc"]["ci95"][0] > 0 and raw["a_minus_b"]["auc"]["permutation_p"] < 0.01
+    same = compare_predictions(load_predictions(a), load_predictions(a), n_bootstrap=50, n_permutations=50)
+    assert same["a_minus_b"]["auc"]["estimate"] == 0 and same["a_minus_b"]["auc"]["permutation_p"] == 1.0
+
+    # adjusted: covariates + A vs covariates + B, through the command line
+    meta_dir = tmp_path / "ds"
+    meta_dir.mkdir()
+    (meta_dir / "dataset_metadata.json").write_text(json.dumps({"individuals_pedigree": records}), encoding="utf-8")
+    (tmp_path / "split.json").write_text(json.dumps(splits), encoding="utf-8")
+    (tmp_path / "labels.json").write_text(json.dumps({"labels": labels}), encoding="utf-8")
+    out = tmp_path / "cmp.json"
+    main(["--a", str(a), "--b", str(b), "--a-val", str(av), "--b-val", str(bv), "--dataset-dir", str(meta_dir),
+          "--split-index", str(tmp_path / "split.json"), "--labels", str(tmp_path / "labels.json"),
+          "--covariates", "age,sex", "--n-bootstrap", "100", "--n-permutations", "100", "--output", str(out)])
+    result = json.loads(out.read_text(encoding="utf-8"))
+    adj = result["adjusted"]["a_minus_b"]["auc"]
+    assert adj["estimate"] > 0.1 and adj["permutation_p"] < 0.05
+    assert result["adjusted"]["covariates"] == ["age", "sex"]
