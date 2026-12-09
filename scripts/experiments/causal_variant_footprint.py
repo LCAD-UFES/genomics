@@ -93,7 +93,7 @@ os.chdir(REPO_ROOT)
 
 REF_FASTA = Path("/dados/GENOMICS_DATA/top3/refs/GRCh38_full_analysis_set_plus_decoy_hla.fa")
 SAMTOOLS = os.environ.get("SAMTOOLS_BIN", "/home/breno/miniforge3/envs/genomics/bin/samtools")
-GTF_CACHE = Path("/dados/GENOMICS_DATA/top3/non_longevous_results_genes_1000_all/gtf_cache.feather")
+GTF_CACHE = Path("/dados/GENOMICS_DATA/v1/1kG_high_coverage/gtf_cache.feather")
 SNPS_CSV = REPO_ROOT / "snps.csv"
 WINDOW_SIZE = 524288
 CROP = 32768

@@ -6,7 +6,7 @@ import { h, clear, icon, errorBox } from '../ui.js';
 
 const DOT = { ok: 'good', warn: 'warn', missing: 'bad', info: '' };
 const LABEL = { ok: 'Ready', warn: 'Partly ready', missing: 'Not available' };
-const DOCS = 'https://albertodesouza.github.io/genomics/getting-started/requirements/';
+const DOCS = 'https://lcad-ufes.github.io/genomics/getting-started/requirements/';
 
 function fmtGb(v) {
   if (v === null || v === undefined) return '?';

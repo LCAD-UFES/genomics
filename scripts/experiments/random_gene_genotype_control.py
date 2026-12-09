@@ -70,7 +70,7 @@ CONTROL_GENES = [
     "ECHDC3", "EIF1B", "FRA10AC1", "LACTB2", "LRRC36",
     "PPP1R3E", "PRSS55", "PSMC4", "SMCR8", "SPRED2", "TPM2",
 ]
-GTF_CACHE = Path("/dados/GENOMICS_DATA/top3/non_longevous_results_genes_1000_random_11_1/gtf_cache.feather")
+GTF_CACHE = Path("/dados/GENOMICS_DATA/v1/1kG_high_coverage/gtf_cache.feather")
 VCF_PATTERN = ("/dados/GENOMICS_DATA/top3/longevity_dataset/vcf_chromosomes/"
                "1kGP_high_coverage_Illumina.{chrom}.filtered.SNV_INDEL_SV_phased_panel.vcf.gz")
 BCFTOOLS = "/home/breno/miniforge3/envs/genomics/bin/bcftools"
