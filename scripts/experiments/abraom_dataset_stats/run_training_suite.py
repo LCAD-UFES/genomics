@@ -34,9 +34,15 @@ STRATA = "cohort,anc_afr"
 
 
 def run(cmd, log):
+    """Run ``cmd`` with the interpreter's own bin directory first on PATH: in the conda env that
+    is where bcftools/samtools live, which the haplotype alignment calls."""
+    import os
+
+    env = dict(os.environ)
+    env["PATH"] = f"{Path(sys.executable).parent}{os.pathsep}{env.get('PATH', '')}"
     print("$", " ".join(map(str, cmd)), flush=True)
     with open(log, "a", encoding="utf-8") as handle:
-        return subprocess.run([str(c) for c in cmd], stdout=handle, stderr=subprocess.STDOUT).returncode
+        return subprocess.run([str(c) for c in cmd], stdout=handle, stderr=subprocess.STDOUT, env=env).returncode
 
 
 def main() -> None:
