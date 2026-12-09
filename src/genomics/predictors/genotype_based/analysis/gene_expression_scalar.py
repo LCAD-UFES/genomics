@@ -42,7 +42,7 @@ def scalar_feature_names(config: Any, haplotype_mode: str = "separate") -> List[
         raise ValueError(f"Unsupported haplotype_mode '{haplotype_mode}'; choose one of {_HAPLOTYPE_MODES}")
     layout = build_haplotype_track_layout(config)
     base_names = [
-        f"{row['gene_name']}__{row.get('ontology_curie') or row.get('biosample_name') or 'na'}__{row['strand']}"
+        f"{row['gene_name']}__{row.get('ontology_curie') or row.get('biosample_curie') or row.get('biosample_name') or 'na'}__{row['strand']}"
         for row in layout
         if row["track_type"] == "signal"
     ]

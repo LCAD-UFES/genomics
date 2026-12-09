@@ -149,7 +149,13 @@ def validate(config_path: Path, sample_limit: Optional[int], all_samples: bool, 
 
     dataset_dir = Path(config.dataset_input.dataset_dir)
     consensus_root = Path(config.dataset_input.consensus_dataset_dir)
-    base_dataset = GenomicDataset(dataset_dir=dataset_dir, load_predictions=True, load_sequences=False, cache_sequences=False)
+    base_dataset = GenomicDataset(
+        dataset_dir=dataset_dir,
+        load_predictions=True,
+        load_sequences=False,
+        cache_sequences=False,
+        predictions_dir_suffix=config.dataset_input.predictions_dir_suffix,
+    )
     sample_ids = _resolve_sample_ids(config, base_dataset, sample_limit, all_samples)
     genes = list(config.dataset_input.genes_to_use or [])
     if not genes:

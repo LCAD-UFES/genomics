@@ -120,7 +120,7 @@ _genomics_completion()
             if [[ ${cword} -eq 2 ]]; then COMPREPLY=( $(compgen -W "$alphagenome" -- "$cur") ); return; fi
             if [[ ${words[2]} == chr15-local ]]; then _genomics_yaml_configs; return; fi
             if [[ ${words[2]} == predict-dataset && ${cur} == -* ]]; then
-                COMPREPLY=( $(compgen -W "--outputs --ontology --all-tissues --genes --samples --samples-file --haplotypes --overwrite --timeout --max-attempts --rate-limit-delay" -- "$cur") ); return
+                COMPREPLY=( $(compgen -W "--outputs --ontology --all-tissues --genes --samples --samples-file --haplotypes --overwrite --timeout --max-attempts --rate-limit-delay --api-version --track-filter --track-order --predictions-suffix --expect-tracks --no-resolve-conditions --allow-inplace --min-free-gb" -- "$cur") ); return
             fi
             if [[ ${words[2]} == catalog && ${cur} == -* ]]; then
                 COMPREPLY=( $(compgen -W "--output --csv" -- "$cur") ); return

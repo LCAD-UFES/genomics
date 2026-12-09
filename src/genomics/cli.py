@@ -553,6 +553,19 @@ def cmd_alphagenome_predict_dataset(args: argparse.Namespace) -> int:
     if args.overwrite:
         command_args.append("--overwrite")
     command_args.extend(["--timeout", str(args.timeout), "--max-attempts", str(args.max_attempts), "--rate-limit-delay", str(args.rate_limit_delay)])
+    command_args.extend(["--api-version", str(args.api_version), "--track-order", args.track_order])
+    if args.track_filter is not None:
+        command_args.extend(["--track-filter", args.track_filter])
+    if args.predictions_suffix is not None:
+        command_args.extend(["--predictions-suffix", args.predictions_suffix])
+    if args.expect_tracks:
+        command_args.extend(["--expect-tracks", str(args.expect_tracks)])
+    if args.no_resolve_conditions:
+        command_args.append("--no-resolve-conditions")
+    if args.allow_inplace:
+        command_args.append("--allow-inplace")
+    if args.min_free_gb:
+        command_args.extend(["--min-free-gb", str(args.min_free_gb)])
     return _run_module("genomics.workflows.alphagenome.predict_dataset", command_args)
 
 
@@ -1248,6 +1261,14 @@ def build_parser() -> argparse.ArgumentParser:
     agp.add_argument("--timeout", type=float, default=600.0)
     agp.add_argument("--max-attempts", type=int, default=3)
     agp.add_argument("--rate-limit-delay", type=float, default=0.0)
+    agp.add_argument("--api-version", choices=("1", "2"), default="1", help="AlphaGenome generation; v2 costs one call per --ontology term")
+    agp.add_argument("--track-filter", default=None, help="column=value pairs, 'observed' (the v2 default) or 'all'")
+    agp.add_argument("--track-order", choices=("as_returned", "v1_compatible"), default="as_returned")
+    agp.add_argument("--predictions-suffix", default=None, help="Write to predictions_<H><SUFFIX> (default: '' on v1, '_v2' on v2)")
+    agp.add_argument("--expect-tracks", type=int, default=0, help="Abort unless each output stores exactly this many tracks")
+    agp.add_argument("--no-resolve-conditions", action="store_true", help="Do not expand v2 ontology terms to composite conditions")
+    agp.add_argument("--allow-inplace", action="store_true", help="Let a v2 run write into predictions_<H>")
+    agp.add_argument("--min-free-gb", type=float, default=0.0, help="Stop cleanly (resumable) below this much free space")
     agp.set_defaults(func=cmd_alphagenome_predict_dataset)
     agcat = alphagenome_sub.add_parser("catalog", help="List every AlphaGenome output track and ontology term (JSON, optional CSV)")
     agcat.add_argument("--output", type=Path, default=Path("alphagenome_catalog.json"))

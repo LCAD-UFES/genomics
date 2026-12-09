@@ -59,6 +59,15 @@ class DatasetInputConfig(BaseModel):
     alphagenome_outputs: List[str]
     """Lista de outputs do AlphaGenome a usar (ex: ['atac', 'rna_seq'])."""
 
+    alphagenome_api_version: Literal["1", "2"] = "1"
+    """Geração do AlphaGenome que gerou as predições deste braço (apenas proveniência: o preditor
+    lê arquivos .npz, não chama a API). Entra na chave de cache para que os braços v1 e v2 não
+    compartilhem tensores processados."""
+
+    predictions_dir_suffix: str = ""
+    """Sufixo do diretório de predições dentro de cada janela: '' lê ``predictions_H1``, '_v2' lê
+    ``predictions_H1_v2``. Os dois braços compartilham os FASTAs do dataset e diferem só aqui."""
+
     haplotype_mode: Literal["H1", "H2", "H1+H2"] = "H1+H2"
     """Modo de haplótipo: H1, H2 ou ambos concatenados."""
 
@@ -907,6 +916,12 @@ def generate_dataset_name(config: PipelineConfig) -> str:
         view_payload["indel_include_snp_mask"] = di.indel_include_snp_mask
     if di.indel_mask_positive_value != 1.0:
         view_payload["indel_mask_positive_value"] = di.indel_mask_positive_value
+    # Only when set, so adding AlphaGenome 2 support does not change the hash of every existing
+    # v1 config and discard processed caches that cost days to rebuild.
+    if di.predictions_dir_suffix:
+        view_payload["predictions_dir_suffix"] = di.predictions_dir_suffix
+    if di.alphagenome_api_version != "1":
+        view_payload["alphagenome_api_version"] = di.alphagenome_api_version
     view_hash = stable_hash(view_payload, length=12)
     return f"{outputs}_{hap}_{wcs}_ds{ds}_{norm}_{bal}_ont{ont_count}_view{view_hash}"
 

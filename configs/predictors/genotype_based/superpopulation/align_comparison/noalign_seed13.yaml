@@ -1,0 +1,173 @@
+# Comparacao justa com/sem alinhamento -- superpopulacao, 11 genes, H1+H2, seed unica.
+# Gerado em 2026-12-02 a partir de ../superpopulation_no_alignment.yaml, mudando APENAS:
+#   - dataset_input.results_dir -> runs_align_cmp_seed13 (preserva os runs de ago/2026)
+#   - training.random_seed: 13 explicito (data_split.random_seed segue 13 -> split identico)
+#
+# Motivo do re-run: os runs de ago/2026 do braco haplotype_channels treinaram SEM
+# normalizacao (per_track=false; o ajuste falhava em silencio, corrigido em fca25d6 em
+# 2026-09-24). Os maximos por track variavam ~2e5x e a CNN ficou subajustada (62% de
+# acuracia de treino na epoca 400), entao nenhuma comparacao de acuracia entre os dois
+# bracos feita antes dessa data e valida.
+#
+# Unica diferenca entre os dois arquivos desta pasta: dataset_input.tensor_layout.
+# alignment_axis_splits=['train'] no braco alinhado e proposital (eixo global de INDEL sem
+# vazamento de val/test) e inerte em raw_center_crop, que nao usa alinhamento.
+# Ressalva que permanece: o divisor de normalizacao e agrupado entre H1/H2 somente em
+# haplotype_channels (ver data/processed_dataset.py); raw_center_crop fica por haplotipo
+# para preservar a reprodutibilidade dos runs publicados.
+
+metadata:
+  note: >
+    Superpopulation classifier (CNN2), the "no alignment" baseline in the
+    alignment-comparison set -- mirrors pigmentation/pigmentation_binary_no_alignment.yaml
+    exactly (tensor_layout="raw_center_crop", no per-individual/cohort INDEL coordinate
+    correction; same genes/ontologies/haplotype_mode/window_center_size/architecture/
+    hyperparameters) except output.prediction_target="superpopulation" instead of the
+    derived pigmentation binary label. See superpopulation.yaml's note for the full
+    rationale shared by all 5 companion configs (native "superpopulation" target, separate
+    processed_cache_dir, lazy loading, save_frequency=50) -- not repeated here.
+
+dataset_input:
+  dataset_id: "1kg_high_coverage"
+  processed_cache_dir: "results/cache/genotype_based_predictor/superpopulation"
+  results_dir: "results/genotype_based_predictor/runs_align_cmp_seed13"
+  cache_processed_tensors: true
+
+  # Track selection
+  alphagenome_outputs:
+    - "rna_seq"
+  haplotype_mode: "H1+H2"
+  window_center_size: 32768
+  downsample_factor: 1
+  genes_to_use:
+    - "MC1R"
+    - "TYRP1"
+    - "TYR"
+    - "SLC45A2"
+    - "DDB1"
+    - "EDAR"
+    - "MFSD12"
+    - "OCA2"
+    - "HERC2"
+    - "SLC24A5"
+    - "TCHH"
+  ontology_terms:
+    - "CL:1000458"
+    - "CL:0000346"
+    - "CL:2000092"
+
+  # No alignment: legacy raw center-crop layout, no INDEL-aware coordinate axis
+  tensor_layout: "raw_center_crop"
+  feature_mode: "signals_only"
+  selected_track_index: 0
+
+  # Normalization
+  normalization_method: "log"
+  normalization_value: 0.0
+  normalization_fit_splits: ["train"]
+  normalization_fit_sample_fraction: 1.0
+  normalization_fit_min_samples: 0
+  normalization_fit_min_samples_per_class: 0
+  normalization_fit_random_seed: 13
+  normalization_fit_stratify: true
+
+output:
+  prediction_target: "superpopulation"
+  known_classes: null
+
+model:
+  type: "CNN2"
+  hidden_layers: [100, 40]
+  activation: "relu"
+  dropout_rate: 0.5
+  cnn:
+    kernel_size: [6, 32]
+    num_filters: 5
+    stride: [6, 32]
+    padding: 0
+    pool_size: null
+  cnn2:
+    num_filters_stage1: 16
+    # Same per-gene-per-haplotype channel count as superpopulation.yaml's signals_only
+    # layout: 2 strands x 3 ontology terms = 6, no mask channels (raw_center_crop has none).
+    kernel_stage1: [6, 32]
+    stride_stage1: [6, 32]
+    num_filters_stage2: 32
+    num_filters_stage3: 64
+    kernel_stages23: [1, 5]
+    stride_stages23: [1, 2]
+    padding_stages23: [0, 2]
+    fc_hidden_size: 256
+    global_pool_type: "avg"
+  sklearn:
+    pca_components: 300
+    use_pca_cache: true
+    pca_align_n_train: false
+    xgboost:
+      n_estimators: 200
+      max_depth: 4
+      learning_rate: 0.1
+      subsample: 0.8
+      colsample_bytree: 0.8
+      tree_method: "hist"
+      random_state: 42
+      n_jobs: -1
+      eval_metric: "logloss"
+
+training:
+  optimizer: "adam"
+  random_seed: 13
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss_function: "cross_entropy"
+  batch_size: 256
+  num_epochs: 400
+  validation_frequency: 3
+  lr_scheduler:
+    enabled: true
+    type: "cosine_warm_restarts"
+    mode: "min"
+    factor: 0.5
+    patience: 30
+    min_lr: 0.0000001
+    step_size: 30
+    T_max: 300
+    eta_min: 0.0000001
+    T_0: 50
+    T_mult: 1
+
+data_split:
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  random_seed: 13
+  family_split_mode: "family_aware"
+  balancing_strategy: "shuffle"
+  strict_determinism: true
+
+wandb:
+  use_wandb: false
+  project_name: "genotype-based-predictor-neural-legacy"
+  run_name: "superpopulation-no-alignment"
+  log_frequency: 100
+
+checkpointing:
+  checkpoint_dir: "models"
+  save_frequency: 50
+  save_during_training: true
+  load_checkpoint: null
+
+debug:
+  enable_visualization: false
+  force_pca_cache_rebuild: false
+  max_samples_per_epoch: null
+  taint_at_cache_save: false
+  taint_at_runtime: false
+  visualization: {}
+
+data_loading:
+  loading_strategy: "lazy"
+  cache_size: 50
+
+mode: "train"
+test_dataset: "test"

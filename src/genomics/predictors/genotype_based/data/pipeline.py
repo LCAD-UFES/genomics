@@ -85,7 +85,7 @@ def _materialize_cache_chunk(
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         config = PipelineConfig.model_validate(config_dict)
         runtime_dataset_dir = _resolve_runtime_dataset_dir(config)
-        base_dataset = _load_base_dataset(runtime_dataset_dir)
+        base_dataset = _load_base_dataset(runtime_dataset_dir, config.dataset_input.predictions_dir_suffix)
         processed_dataset = ProcessedGenomicDataset(
             base_dataset,
             config,
@@ -183,6 +183,12 @@ def _build_view_definition(config: PipelineConfig) -> Dict[str, Any]:
         view["indel_include_snp_mask"] = di.indel_include_snp_mask
     if di.indel_mask_positive_value != 1.0:
         view["indel_mask_positive_value"] = di.indel_mask_positive_value
+    # Only when set: an unconditional key would change every existing v1 view and invalidate
+    # processed caches that take days to rebuild.
+    if di.predictions_dir_suffix:
+        view["predictions_dir_suffix"] = di.predictions_dir_suffix
+    if di.alphagenome_api_version != "1":
+        view["alphagenome_api_version"] = di.alphagenome_api_version
     return view
 
 
@@ -347,7 +353,7 @@ def _resolve_runtime_dataset_dir(config: PipelineConfig) -> Path:
     )
 
 
-def _load_base_dataset(runtime_dataset_dir: Path):
+def _load_base_dataset(runtime_dataset_dir: Path, predictions_dir_suffix: str = ""):
     if not is_dataset_dir(runtime_dataset_dir):
         raise FileNotFoundError(f"Dataset inválido: {runtime_dataset_dir}")
 
@@ -358,6 +364,7 @@ def _load_base_dataset(runtime_dataset_dir: Path):
         load_predictions=True,
         load_sequences=False,
         cache_sequences=False,
+        predictions_dir_suffix=predictions_dir_suffix,
     )
 
 
@@ -1061,7 +1068,7 @@ def _load_split_index(cache_dir: Path) -> Dict[str, Any]:
 
 
 def _make_runtime_processed_datasets(runtime_dataset_dir: Path, cache_dir: Path, config: PipelineConfig):
-    base_dataset = _load_base_dataset(runtime_dataset_dir)
+    base_dataset = _load_base_dataset(runtime_dataset_dir, config.dataset_input.predictions_dir_suffix)
     norm_params = _load_normalization_params(cache_dir)
     processed_ds = ProcessedGenomicDataset(
         base_dataset,
@@ -1164,7 +1171,7 @@ def prepare_data(config: PipelineConfig, experiment_dir: Path):
 
     # Processar do zero
     console.print("[bold cyan]Processando dataset do zero...[/bold cyan]")
-    base_dataset = _load_base_dataset(runtime_dataset_dir)
+    base_dataset = _load_base_dataset(runtime_dataset_dir, config.dataset_input.predictions_dir_suffix)
 
     valid_base_indices = build_valid_sample_index_map(base_dataset, config)
     valid_set = set(valid_base_indices)

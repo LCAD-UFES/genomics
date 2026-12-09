@@ -167,7 +167,8 @@ def _is_fatal_rpc_error(exc: Exception) -> bool:
 
 
 def predict_sequence_resilient(client_box, make_client, seq, requested_outputs,
-                               ontology_terms, timeout_s: float, max_attempts: int):
+                               ontology_terms=None, timeout_s: float = 600.0,
+                               max_attempts: int = 3, selection=None):
     """``predict_sequence`` with a per-call deadline, retries and channel rebuild.
 
     ``client_box`` is a one-element list holding the live client. On retry the
@@ -177,7 +178,14 @@ def predict_sequence_resilient(client_box, make_client, seq, requested_outputs,
 
     Backoff is exponential with the same shape the AlphaGenome library uses for
     its own retryable status codes (1.25s, x1.5).
+
+    ``selection`` holds the tissue-selection keyword arguments, which differ
+    between AlphaGenome generations: ``{"ontology_terms": [...]}`` on v1 and
+    ``{"condition": "<curie>"}`` on v2 (see
+    ``genomics.workflows.alphagenome.api.plan_calls``). Omitting it falls back
+    to ``ontology_terms=ontology_terms``, which is what every v1 caller does.
     """
+    call_kwargs = dict(selection) if selection is not None else {"ontology_terms": ontology_terms}
     backoff = 1.25
     for attempt in range(1, max_attempts + 1):
         try:
@@ -185,7 +193,7 @@ def predict_sequence_resilient(client_box, make_client, seq, requested_outputs,
                 lambda: client_box[0].predict_sequence(
                     seq,
                     requested_outputs=requested_outputs,
-                    ontology_terms=ontology_terms,
+                    **call_kwargs,
                 ),
                 timeout_s,
             )

@@ -60,13 +60,26 @@ def _target_as_int(target: Any) -> Optional[int]:
         return None
 
 
+def _track_curie(record: Dict) -> Optional[str]:
+    """The biosample CURIE of a track record, whichever AlphaGenome generation wrote it.
+
+    v2 renamed the column ``ontology_curie`` -> ``biosample_curie``, so reading only the v1 name
+    labels every v2 track ``None``.
+    """
+    for column in ("ontology_curie", "biosample_curie"):
+        value = record.get(column)
+        if value:
+            return str(value)
+    return None
+
+
 def _filter_signal_track_metadata(config: Any, track_metadata: Optional[List[Dict]]) -> Optional[List[Dict]]:
     if not track_metadata:
         return None
     requested = set(config.dataset_input.ontology_terms or [])
     if not requested:
         return list(track_metadata)
-    return [m for m in track_metadata if m.get("ontology_curie") in requested]
+    return [m for m in track_metadata if _track_curie(m) in requested]
 
 
 def build_haplotype_track_layout(
@@ -111,7 +124,7 @@ def build_haplotype_track_layout(
         signal_tracks = []
         for signal_idx, meta in enumerate(signal_metadata):
             strand = meta.get("strand")
-            ontology = meta.get("ontology_curie")
+            ontology = _track_curie(meta)
             name = meta.get("name") or ontology or f"signal_{signal_idx}"
             signal_tracks.append({
                 "track_type": "signal",

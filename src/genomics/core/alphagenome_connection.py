@@ -204,9 +204,18 @@ def create_dna_client(
     address: Optional[str] = None,
     ca_cert: Optional[str] = None,
     timeout: Optional[float] = None,
+    api_version: Any = None,
 ) -> Any:
-    """``DnaClient`` for the configured self-hosted server, else for the hosted API."""
-    from alphagenome.models import dna_client
+    """``DnaClient`` for the configured self-hosted server, else for the hosted API.
+
+    ``api_version`` selects the AlphaGenome generation (``1`` or ``2``, default ``1``). Both
+    expose the same ``create`` / ``DnaClient`` constructors, so only the module differs; what
+    differs at the call site is tissue selection (see
+    :mod:`genomics.workflows.alphagenome.api`).
+    """
+    from genomics.workflows.alphagenome.api import load_client_module
+
+    dna_client = load_client_module(api_version)
 
     endpoint = endpoint_from_env(address, ca_cert)
     if endpoint is None:
@@ -224,17 +233,27 @@ def check_connection(
     api_key: Optional[str] = None,
     timeout: float = 10.0,
     predict: bool = False,
+    api_version: Any = None,
 ) -> Dict[str, Any]:
     """Reach the server and call the AlphaGenome service.
 
-    Calls ``GetMetadata`` (cheap); with ``predict`` also runs a 16 kb ``predict_sequence``, which
-    proves the model itself runs (the first call on a fresh server includes JIT compilation).
-    Never raises: returns ``{"ok": bool, "message": str, ...}``.
+    Calls ``GetMetadata`` on v1 and ``supported_conditions`` on v2 (both cheap); with ``predict``
+    also runs a 16 kb ``predict_sequence``, which proves the model itself runs (the first call on
+    a fresh server includes JIT compilation). Never raises: returns
+    ``{"ok": bool, "message": str, ...}``.
     """
     import grpc
 
+    from genomics.workflows.alphagenome.api import load_client_module, normalize_api_version
+
+    version = normalize_api_version(api_version)
     started = time.perf_counter()
-    result: Dict[str, Any] = {"ok": False, "target": "AlphaGenome API (hosted)", "transport": "tls"}
+    result: Dict[str, Any] = {
+        "ok": False,
+        "target": "AlphaGenome API (hosted)",
+        "transport": "tls",
+        "api_version": version,
+    }
     try:
         endpoint = parse_address(address, ca_cert) if address else None
     except ValueError as exc:
@@ -255,25 +274,43 @@ def check_connection(
         return {**result, "message": str(exc)}
     result["connect_ms"] = round((time.perf_counter() - started) * 1000)
     try:
-        from alphagenome.models import dna_client
-        from alphagenome.protos import dna_model_service_pb2, dna_model_service_pb2_grpc
-
+        dna_client = load_client_module(version)
         metadata = [("x-goog-api-key", key)]
-        stub = dna_model_service_pb2_grpc.DnaModelServiceStub(channel)
-        request = dna_model_service_pb2.MetadataRequest(organism=dna_client.Organism.HOMO_SAPIENS.to_proto())
-        responses = stub.GetMetadata(request, metadata=metadata, timeout=timeout)
-        try:
-            next(iter(responses), None)
-        finally:
-            responses.cancel()
+        probe_condition: Optional[str] = None
+        if version == "2":
+            # v2's service has no GetMetadata; supported_conditions is its cheap equivalent, and
+            # going through the client avoids depending on the proto request's field names.
+            probe_client = dna_client.DnaClient(channel=channel, metadata=metadata)
+            table = probe_client.supported_conditions()
+            result["conditions"] = int(len(table))
+            if len(table):
+                probe_condition = str(table["condition"].iloc[0])
+        else:
+            from alphagenome.protos import dna_model_service_pb2, dna_model_service_pb2_grpc
+
+            stub = dna_model_service_pb2_grpc.DnaModelServiceStub(channel)
+            request = dna_model_service_pb2.MetadataRequest(organism=dna_client.Organism.HOMO_SAPIENS.to_proto())
+            responses = stub.GetMetadata(request, metadata=metadata, timeout=timeout)
+            try:
+                next(iter(responses), None)
+            finally:
+                responses.cancel()
         result["rpc_ms"] = round((time.perf_counter() - started) * 1000)
         if predict:
             t0 = time.perf_counter()
             client = dna_client.DnaClient(channel=channel, metadata=metadata)
+            # v2 takes one condition instead of a list of ontology terms, and rejects any term
+            # its catalog does not list -- so the test call reuses a condition from the catalog
+            # the cheap probe just fetched.
+            selection = (
+                {"condition": probe_condition}
+                if version == "2"
+                else {"ontology_terms": ["UBERON:0002107"]}
+            )
             output = client.predict_sequence(
                 "ACGT" * (2 ** 14 // 4),
                 requested_outputs=[dna_client.OutputType.RNA_SEQ],
-                ontology_terms=["UBERON:0002107"],
+                **selection,
             )
             shape = list(getattr(getattr(output, "rna_seq", None), "values", []).shape)
             result.update(predict_ms=round((time.perf_counter() - t0) * 1000), predict_shape=shape)

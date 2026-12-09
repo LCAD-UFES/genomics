@@ -1,0 +1,195 @@
+metadata:
+  note: >
+    Superpopulation classifier (CNN2) predicted with AlphaGenome 2 instead of AlphaGenome 1 --
+    the v2 arm of superpopulation.yaml. Everything that is not the prediction source is
+    identical to that config on purpose (same genes, same cell types, same haplotype_mode,
+    same window_center_size, same alignment_mapping="bcftools_chain",
+    feature_mode="signals_only", same architecture, same hyperparameters, same split seed),
+    so a difference in accuracy is attributable to the AlphaGenome generation and nothing else.
+
+    Three fields differ, and they all follow from how v2 works:
+
+    alphagenome_api_version="2" is provenance only -- the predictor reads .npz files and never
+    calls the API -- but it enters the dataset view-cache key so the two arms can never share
+    processed tensors.
+
+    predictions_dir_suffix="_v2" reads individuals/<sample>/windows/<gene>/predictions_H1_v2
+    instead of predictions_H1. The two arms share the dataset's FASTAs (v2 supports the same
+    524288 bp input at the same 1 bp resolution, so no window needs reprocessing) and differ
+    only in this directory. The v1 predictions under predictions_H1 are never touched.
+
+    ontology_terms holds the composite CURIEs v2 requires. A bare CL: term is not a v2
+    condition: CL:1000458 is predicted as UBERON:0002097_CL:1000458, because a v2 condition
+    carries at most one CURIE per ontology type and the biosample is addressed by the
+    (tissue, cell type) pair. The three terms here are the same three cell types as the v1
+    arm -- melanocyte of skin, hair follicle dermal papilla cell, hair follicular keratinocyte
+    -- all with rna_seq=observed in v2's catalog.
+
+    Track layout matches the v1 arm by construction. A single v2 RNA-seq condition answers with
+    12 tracks (assay title x endedness x data_pipeline x strand), of which 2 are observed: total
+    RNA-seq, paired, encode, strands + and - -- exactly what v1 returned per cell type. The
+    build is run with --track-filter observed --track-order v1_compatible --expect-tracks 6, so
+    the stored axis is the same 6 channels in the same (strand, curie) order as the v1 arm and
+    selected_track_index=0 means the same channel in both.
+
+    Build the predictions with:
+      genomics alphagenome predict-dataset /dados/GENOMICS_DATA/v1/1kG_high_coverage \
+        --api-version 2 --outputs RNA_SEQ \
+        --ontology UBERON:0002097_CL:1000458,UBERON:0002073_CL:0000346,UBERON:0002097_CL:2000092 \
+        --genes MC1R,TYRP1,TYR,SLC45A2,DDB1,EDAR,MFSD12,OCA2,HERC2,SLC24A5,TCHH \
+        --haplotypes H1,H2 --track-filter observed --track-order v1_compatible --expect-tracks 6
+
+    data_loading.loading_strategy="lazy" and checkpointing.save_frequency=50 are inherited from
+    superpopulation.yaml for the same reasons documented there (~3202 individuals; unattended
+    overnight run).
+dataset_input:
+  dataset_id: "1kg_high_coverage"
+  processed_cache_dir: "results/cache/genotype_based_predictor/superpopulation_ag2"
+  results_dir: "results/genotype_based_predictor/runs"
+  cache_processed_tensors: true
+
+  # Track selection
+  alphagenome_outputs:
+    - "rna_seq"
+  alphagenome_api_version: "2"
+  predictions_dir_suffix: "_v2"
+  haplotype_mode: "H1+H2"
+  window_center_size: 32768
+  downsample_factor: 1
+  genes_to_use:
+    - "MC1R"
+    - "TYRP1"
+    - "TYR"
+    - "SLC45A2"
+    - "DDB1"
+    - "EDAR"
+    - "MFSD12"
+    - "OCA2"
+    - "HERC2"
+    - "SLC24A5"
+    - "TCHH"
+  # Composite conditions: v2 addresses a biosample by (tissue, cell type), and rejects the
+  # bare CL: terms the v1 arm uses. Same three cell types, same order.
+  ontology_terms:
+    - "UBERON:0002097_CL:1000458"   # melanocyte of skin
+    - "UBERON:0002073_CL:0000346"   # hair follicle dermal papilla cell
+    - "UBERON:0002097_CL:2000092"   # hair follicular keratinocyte
+
+  # Alignment and feature selection
+  tensor_layout: "haplotype_channels"
+  feature_mode: "signals_only"
+  selected_track_index: 0
+  indel_include_valid_mask: false
+  indel_include_snp_mask: false
+  alignment_mapping: "bcftools_chain"
+  consensus_dataset_dir: "/dados/GENOMICS_DATA/v1/1kG_high_coverage"
+  alignment_axis_splits:
+    - train
+
+  # Normalization
+  normalization_method: "log"
+  normalization_value: 0.0
+  normalization_fit_splits: ["train"]
+  normalization_fit_sample_fraction: 1.0
+  normalization_fit_min_samples: 0
+  normalization_fit_min_samples_per_class: 0
+  normalization_fit_random_seed: 13
+  normalization_fit_stratify: true
+
+output:
+  prediction_target: "superpopulation"
+  known_classes: null
+
+model:
+  type: "CNN2"
+  hidden_layers: [100, 40]
+  activation: "relu"
+  dropout_rate: 0.5
+  cnn:
+    kernel_size: [6, 32]
+    num_filters: 5
+    stride: [6, 32]
+    padding: 0
+    pool_size: null
+  cnn2:
+    num_filters_stage1: 16
+    kernel_stage1: [6, 32]
+    stride_stage1: [6, 32]
+    num_filters_stage2: 32
+    num_filters_stage3: 64
+    kernel_stages23: [1, 5]
+    stride_stages23: [1, 2]
+    padding_stages23: [0, 2]
+    fc_hidden_size: 256
+    global_pool_type: "avg"
+  sklearn:
+    pca_components: 300
+    use_pca_cache: true
+    pca_align_n_train: false
+    xgboost:
+      n_estimators: 200
+      max_depth: 4
+      learning_rate: 0.1
+      subsample: 0.8
+      colsample_bytree: 0.8
+      tree_method: "hist"
+      random_state: 42
+      n_jobs: -1
+      eval_metric: "logloss"
+
+training:
+  optimizer: "adam"
+  learning_rate: 0.001
+  weight_decay: 0.0001
+  loss_function: "cross_entropy"
+  batch_size: 256
+  num_epochs: 400
+  validation_frequency: 3
+  lr_scheduler:
+    enabled: true
+    type: "cosine_warm_restarts"
+    mode: "min"
+    factor: 0.5
+    patience: 30
+    min_lr: 0.0000001
+    step_size: 30
+    T_max: 300
+    eta_min: 0.0000001
+    T_0: 50
+    T_mult: 1
+
+data_split:
+  train_split: 0.7
+  val_split: 0.15
+  test_split: 0.15
+  random_seed: 13
+  family_split_mode: "family_aware"
+  balancing_strategy: "shuffle"
+  strict_determinism: true
+
+wandb:
+  use_wandb: false
+  project_name: "genotype-based-predictor-neural-legacy"
+  run_name: "superpopulation-dita-no-masks-ag2"
+  log_frequency: 100
+
+checkpointing:
+  checkpoint_dir: "models"
+  save_frequency: 50
+  save_during_training: true
+  load_checkpoint: null
+
+debug:
+  enable_visualization: false
+  force_pca_cache_rebuild: false
+  max_samples_per_epoch: null
+  taint_at_cache_save: false
+  taint_at_runtime: false
+  visualization: {}
+
+data_loading:
+  loading_strategy: "lazy"
+  cache_size: 50
+
+mode: "train"
+test_dataset: "test"
