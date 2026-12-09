@@ -18,3 +18,8 @@ notebooks/.cache
 notebooks/data/
 .ipynb_checkpoints/
 .claude/
+# Dados de participantes (ABraOM/SABE etc.): NUNCA versionar
+/data/
+
+# Segredos locais (chaves de API): nunca versionar
+.env

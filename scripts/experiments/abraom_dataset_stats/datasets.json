@@ -1,0 +1,16 @@
+{
+  "_comment": "Tabelas do dashboard: id do dataset -> arquivo gerado por abraom_stats.py, título e descrição. Os arquivos ficam fora do Git (results/).",
+  "overview": {"file": "overview.json", "title": "Resumo do dataset", "description": "Contagens gerais de amostras, variantes e sobreposição entre VCF e fenótipos."},
+  "variant_classes": {"file": "variant_classes.json", "title": "Variantes por classe de frequência", "description": "SNVs e indels por faixa de MAF/MAC nos genotipados."},
+  "variant_density": {"file": "variant_density.json", "title": "Densidade de variantes (5 kb)", "description": "Número de variantes por janela de 5 kb na região do VCF."},
+  "self_reported": {"file": "self_reported.json", "title": "Cor/raça autodeclarada", "description": "Grupos autodeclarados com contagem e ancestralidade genética média."},
+  "self_reported_raw": {"file": "self_reported_raw.json", "title": "Autodeclaração: respostas originais", "description": "Contagem de cada resposta como registrada na planilha."},
+  "ancestry_summary": {"file": "ancestry_summary.json", "title": "Ancestralidade genética: resumo", "description": "Média, mediana e quartis de EUR, AFR, NAM e EAS."},
+  "ancestry_hist": {"file": "ancestry_hist.json", "title": "Ancestralidade genética: histogramas", "description": "Indivíduos por faixa de 5% de cada componente."},
+  "sex": {"file": "sex.json", "title": "Sexo", "description": "Contagem por sexo entre genotipados e fenotipados."},
+  "pheno_cohort": {"file": "pheno_cohort.json", "title": "Coorte × sexo", "description": "Fenotipados e fenotipados com VCF por onda do SABE e sexo."},
+  "pheno_numeric": {"file": "pheno_numeric.json", "title": "Variáveis clínicas contínuas", "description": "N, faltantes, média, DP e quantis, para todos e para os com VCF."},
+  "pheno_hist": {"file": "pheno_hist.json", "title": "Variáveis clínicas: histogramas", "description": "20 faixas entre P1 e P99 de cada variável contínua."},
+  "pheno_binary": {"file": "pheno_binary.json", "title": "Prevalências", "description": "Condições autorreferidas, hábitos e componentes de fragilidade codificados 0/1."},
+  "pheno_categorical": {"file": "pheno_categorical.json", "title": "Fragilidade e carga de saúde", "description": "Distribuição da categoria de fragilidade, nº de componentes e escore de carga de saúde."}
+}

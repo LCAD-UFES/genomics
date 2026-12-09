@@ -1,0 +1,478 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.ab { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.ab h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.ab h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+.ab h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.ab-lede { margin: var(--cds-gap-sm) 0 0; max-width: 70ch; line-height: 1.5; }
+.ab-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); line-height: 1.45; }
+.ab-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+.ab-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.ab-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ab-tile-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); }
+.ab-tile-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.ab-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); }
+.ab-chart { position: relative; min-height: 160px; }
+.ab-chart.tall { min-height: 260px; }
+.ab-chart svg { display: block; overflow: visible; }
+.ab-chart text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+.ab-chart .lbl { fill: var(--color-fg); }
+.ab-chart .grid line { stroke: var(--cds-chart-grid); }
+.ab-chart .grid path, .ab-chart .axis path { stroke: var(--cds-chart-axis); }
+.ab-chart .axis line { stroke: var(--cds-chart-axis); }
+.ab-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.ab-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ab-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.ab-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 5; }
+.ab-tip div + div { color: var(--cds-text-secondary); }
+.ab-table-wrap { overflow-x: auto; }
+.ab table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.ab th, .ab td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.ab th:first-child, .ab td:first-child { text-align: left; }
+.ab th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+.ab-toggle { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; margin-bottom: var(--cds-gap-md); }
+.ab-toggle button { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 12px; border: 0; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.ab-toggle button[aria-pressed="true"] { background: var(--color-panel); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.ab-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-sm); }
+.ab-err { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+.ab details { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.5; }
+.ab details summary { cursor: pointer; color: var(--color-fg); }
+</style>
+
+<div class="ab">
+  <header id="topo">
+    <h1>ABraOM / SABE — estatísticas do dataset</h1>
+    <p class="ab-lede" data-read lang="pt-BR"><span data-draw="ld-vcf" data-source="overview" data-field="amostras_vcf" data-row="0">—</span> idosos de São Paulo genotipados na região de NOTCH1 ±50 kb (chr9, hg38), com <span data-draw="ld-var" data-source="overview" data-field="polimorficas" data-row="0">—</span> variantes polimórficas. Destes, <span data-draw="ld-both" data-source="overview" data-field="fenotipados_com_vcf" data-row="0">—</span> também têm fenótipos clínicos, e a ancestralidade média é <span data-draw="ld-eur" data-source="overview" data-field="eur_media_pct" data-row="0">—</span>% europeia.</p>
+  </header>
+
+  <section id="resumo" class="ab-tiles">
+    <div class="ab-card"><div class="ab-tile-label">Genotipados (VCF)</div><div class="ab-tile-value" data-draw="t-vcf" data-source="overview" data-field="amostras_vcf" data-row="0">—</div><div class="ab-tile-sub">indivíduos no VCF</div></div>
+    <div class="ab-card"><div class="ab-tile-label">Variantes no VCF</div><div class="ab-tile-value" data-draw="t-var" data-source="overview" data-field="variantes" data-row="0">—</div><div class="ab-tile-sub">bialélicas, chr9:<span data-draw="r-ini" data-source="overview" data-field="regiao_inicio" data-row="0">—</span>–<span data-draw="r-fim" data-source="overview" data-field="regiao_fim" data-row="0">—</span></div></div>
+    <div class="ab-card"><div class="ab-tile-label">Fenotipados</div><div class="ab-tile-value" data-draw="t-ph" data-source="overview" data-field="fenotipados" data-row="0">—</div><div class="ab-tile-sub">linhas na planilha de fenótipos</div></div>
+    <div class="ab-card"><div class="ab-tile-label">Genótipo + fenótipo</div><div class="ab-tile-value" data-draw="t-both" data-source="overview" data-field="fenotipados_com_vcf" data-row="0">—</div><div class="ab-tile-sub"><span data-draw="t-vonly" data-source="overview" data-field="vcf_sem_fenotipo" data-row="0">—</span> só no VCF · <span data-draw="t-ponly" data-source="overview" data-field="fenotipados_sem_vcf" data-row="0">—</span> só com fenótipo</div></div>
+    <div class="ab-card"><div class="ab-tile-label">Idade mediana (VCF)</div><div class="ab-tile-value" data-draw="t-age" data-source="overview" data-field="idade_mediana_vcf" data-row="0">—</div><div class="ab-tile-sub">anos, na coleta de sangue</div></div>
+  </section>
+
+  <section id="sexo">
+    <h2>Distribuição de sexo</h2>
+    <p class="ab-muted">Genotipados: sexo da aba Sheet3 de Ancestries.xlsx. Fenotipados: coluna Gender de FENOTIPOS_SABE.xlsx.</p>
+    <div class="ab-card">
+      <div class="ab-legend"><span><i class="ab-sw" data-draw="sw-f"></i>Feminino</span><span><i class="ab-sw" data-draw="sw-m"></i>Masculino</span><span><i class="ab-sw" data-draw="sw-na"></i>Sem informação</span></div>
+      <div class="ab-chart dash-skeleton" id="chart-sexo" data-draw="sexo" data-source="sex"></div>
+    </div>
+  </section>
+
+  <section id="ancestralidade">
+    <h2>Ancestralidade</h2>
+    <p class="ab-muted"><span data-draw="n-vcf-a" data-source="overview" data-field="amostras_vcf" data-row="0">—</span> genotipados. Autodeclaração (cor/raça do questionário, item A12) e proporções genéticas globais EUR, AFR, NAM (nativo-americana) e EAS (leste-asiática) de Ancestries.xlsx.</p>
+    <div class="ab-grid2">
+      <div class="ab-card">
+        <h3>Autodeclarada</h3>
+        <div class="ab-chart dash-skeleton" id="chart-autodecl" data-draw="autodecl" data-source="self_reported"></div>
+      </div>
+      <div class="ab-card">
+        <h3>Ancestralidade genética média por grupo autodeclarado</h3>
+        <div class="ab-legend"><span><i class="ab-sw" data-draw="sw-eur"></i>EUR</span><span><i class="ab-sw" data-draw="sw-afr"></i>AFR</span><span><i class="ab-sw" data-draw="sw-nam"></i>NAM</span><span><i class="ab-sw" data-draw="sw-eas"></i>EAS</span></div>
+        <div class="ab-chart dash-skeleton" id="chart-ancgrupo" data-draw="ancgrupo" data-source="self_reported"></div>
+      </div>
+    </div>
+    <div class="ab-card" style="margin-top: var(--cds-gap-md)">
+      <h3>Distribuição de cada componente genético</h3>
+      <p class="ab-muted">Número de indivíduos por faixa de proporção (faixas de 5%).</p>
+      <div class="ab-grid2" id="chart-anchist" data-draw="anchist" data-source="ancestry_hist"></div>
+    </div>
+    <div class="ab-card ab-table-wrap" style="margin-top: var(--cds-gap-md)">
+      <h3>Resumo por componente</h3>
+      <table id="tab-anc" data-source="ancestry_summary" data-row-key="componente">
+        <thead><tr><th data-field="componente">Componente</th><th data-field="media">Média</th><th data-field="mediana">Mediana</th><th data-field="p25">P25</th><th data-field="p75">P75</th><th data-field="n_acima_50">Indivíduos &gt; 50%</th></tr></thead>
+        <tbody data-draw="tab-anc"></tbody>
+      </table>
+    </div>
+    <details style="margin-top: var(--cds-gap-md)">
+      <summary>Respostas originais de autodeclaração</summary>
+      <p>Os grupos dos gráficos seguem a coluna dense-Eng da própria planilha (White, Mixed, Black, Asian, Native-American, Not available), traduzida. Abaixo, as respostas como foram registradas.</p>
+      <div class="ab-table-wrap">
+        <table id="tab-raw" data-source="self_reported_raw" data-row-key="resposta">
+          <thead><tr><th data-field="resposta">Resposta</th><th data-field="n">Indivíduos</th></tr></thead>
+          <tbody data-draw="tab-raw"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section id="variantes">
+    <h2>Variantes</h2>
+    <p class="ab-muted">VCF exportado pelo PLINK 1.9: só genótipos, sem anotação. MAF e MAC calculados nos <span data-draw="n-vcf-b" data-source="overview" data-field="amostras_vcf" data-row="0">—</span> indivíduos.</p>
+    <div class="ab-tiles">
+      <div class="ab-card"><div class="ab-tile-label">SNVs</div><div class="ab-tile-value" data-draw="v-snv" data-source="overview" data-field="snv" data-row="0">—</div></div>
+      <div class="ab-card"><div class="ab-tile-label">Indels</div><div class="ab-tile-value" data-draw="v-indel" data-source="overview" data-field="indel" data-row="0">—</div></div>
+      <div class="ab-card"><div class="ab-tile-label">Com rsID</div><div class="ab-tile-value" data-draw="v-rs" data-source="overview" data-field="com_rsid" data-row="0">—</div></div>
+      <div class="ab-card"><div class="ab-tile-label">Genótipos faltantes</div><div class="ab-tile-value"><span data-draw="v-miss" data-source="overview" data-field="genotipos_faltantes_pct" data-row="0">—</span>%</div></div>
+    </div>
+    <div class="ab-grid2" style="margin-top: var(--cds-gap-md)">
+      <div class="ab-card">
+        <h3>Variantes por classe de frequência</h3>
+        <div class="ab-legend"><span><i class="ab-sw" data-draw="sw-snv"></i>SNV</span><span><i class="ab-sw" data-draw="sw-ind"></i>Indel</span></div>
+        <div class="ab-chart dash-skeleton" id="chart-classes" data-draw="classes" data-source="variant_classes"></div>
+        <p class="ab-muted">As monomórficas não têm nenhum portador do alelo alternativo nesta amostra.</p>
+      </div>
+      <div class="ab-card">
+        <h3>Densidade ao longo da região (janelas de 5 kb)</h3>
+        <div class="ab-legend"><span><i class="ab-sw" data-draw="sw-snv2"></i>SNV</span><span><i class="ab-sw" data-draw="sw-ind2"></i>Indel</span><span><i class="ab-sw" data-draw="sw-gene"></i>Gene NOTCH1</span></div>
+        <div class="ab-chart dash-skeleton" id="chart-densidade" data-draw="densidade" data-source="variant_density"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="clinico">
+    <h2>Dados clínicos</h2>
+    <p class="ab-muted">FENOTIPOS_SABE.xlsx. Os escores de doenças são autorreferidos (Seção C do questionário C2010); exames de sangue e fragilidade são de 2010.</p>
+    <div class="ab-toggle" role="group" aria-label="População">
+      <button type="button" data-subset="todos" aria-pressed="true">Todos os fenotipados (<span data-draw="n-ph-btn" data-source="overview" data-field="fenotipados" data-row="0">—</span>)</button>
+      <button type="button" data-subset="vcf" aria-pressed="false">Só com VCF (<span data-draw="n-both-btn" data-source="overview" data-field="fenotipados_com_vcf" data-row="0">—</span>)</button>
+    </div>
+
+    <div class="ab-card ab-table-wrap">
+      <h3>Populações: coorte × sexo</h3>
+      <p class="ab-muted">A-00, B-06 e C-10 são as ondas do SABE (2000, 2006, 2010).</p>
+      <table id="tab-coorte" data-source="pheno_cohort" data-row-key="coorte,sexo">
+        <thead><tr><th data-field="coorte">Coorte</th><th data-field="sexo">Sexo</th><th data-field="n_fenotipo">Fenotipados</th><th data-field="n_com_vcf">Com VCF</th></tr></thead>
+        <tbody data-draw="tab-coorte"></tbody>
+      </table>
+    </div>
+
+    <div class="ab-grid2" style="margin-top: var(--cds-gap-md)">
+      <div class="ab-card">
+        <h3>Prevalência de condições e escores binários</h3>
+        <p class="ab-muted">% com valor 1 entre os que têm a variável preenchida.</p>
+        <div class="ab-chart dash-skeleton tall" id="chart-prev" data-draw="prev" data-source="pheno_binary"></div>
+      </div>
+      <div class="ab-card">
+        <h3>Fragilidade e carga de saúde</h3>
+        <div id="chart-cats" data-draw="cats" data-source="pheno_categorical"></div>
+      </div>
+    </div>
+
+    <div class="ab-card" style="margin-top: var(--cds-gap-md)">
+      <h3>Distribuição de uma variável contínua</h3>
+      <div class="ab-row">
+        <select class="dash-select" data-draw="numsel" aria-label="Variável" data-source="pheno_numeric"></select>
+      </div>
+      <p class="ab-muted">20 faixas entre os percentis 1 e 99; valores fora delas entram na primeira ou na última faixa.</p>
+      <div class="ab-chart dash-skeleton tall" id="chart-numhist" data-draw="numhist" data-source="pheno_hist"></div>
+    </div>
+
+    <div class="ab-card ab-table-wrap" style="margin-top: var(--cds-gap-md)">
+      <h3>Estatísticas das variáveis contínuas</h3>
+      <table id="tab-num" data-source="pheno_numeric" data-row-key="subset,var">
+        <thead><tr><th data-field="variavel">Variável</th><th data-field="unidade">Unidade</th><th data-field="n">N</th><th data-field="faltantes">Faltantes</th><th data-field="media">Média</th><th data-field="dp">DP</th><th data-field="min">Mín.</th><th data-field="p25">P25</th><th data-field="mediana">Mediana</th><th data-field="p75">P75</th><th data-field="max">Máx.</th></tr></thead>
+        <tbody data-draw="tab-num"></tbody>
+      </table>
+    </div>
+
+    <details style="margin-top: var(--cds-gap-md)">
+      <summary>Notas sobre as variáveis</summary>
+      <p>Pressão arterial: média das três medidas disponíveis (Sist1–3, Dias1–3). Glicemia e creatinina são as do sangue (a planilha repete esses nomes na urina). Unidades em branco não estão documentadas na planilha. O significado exato do valor 1 nos escores de tabagismo, álcool e cognição segue a codificação da planilha original e não foi conferido no questionário. Todas as estatísticas são agregadas; nenhum dado individual foi publicado.</p>
+    </details>
+  </section>
+</div>
+
+<script>
+(function () {
+  const loc = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['R$', ''] });
+  const C = dash.colors;
+  window.AB = {
+    subset: 'todos',
+    numVar: 'idade',
+    int: loc.format(',d'),
+    dec1: loc.format(',.1f'),
+    num(v) {
+      if (v == null) return '—';
+      const a = Math.abs(v);
+      if (a >= 1000) return loc.format(',.0f')(v);
+      if (a >= 100) return loc.format(',.1f')(v);
+      if (a >= 1) return loc.format(',.2f')(v);
+      return loc.format(',.3~f')(v);
+    },
+    pct: (v) => loc.format(',.1f')(v) + '%',
+    colors: { F: C[0], M: C[1], NA: 'var(--cds-chart-muted)', EUR: C[0], AFR: C[1], NAM: C[2], EAS: C[3], SNV: C[0], Indel: C[1], gene: 'var(--cds-chart-reference)' },
+    state(el, ids) {
+      const ds = ids.map((id) => dash.data(id));
+      const loading = ds.some((d) => d.status === 'loading');
+      const err = ds.some((d) => d.status === 'error');
+      el.classList.toggle('dash-skeleton', loading);
+      if (ds.every((d) => d.status === 'ok')) return ds.map((d) => d.data);
+      el.replaceChildren();
+      if (err) { const p = document.createElement('p'); p.className = 'ab-err'; p.textContent = 'Não foi possível carregar estes dados.'; el.append(p); }
+      return null;
+    },
+    tip(el) {
+      el.style.position = 'relative';
+      const t = document.createElement('div');
+      t.className = 'ab-tip'; t.hidden = true; el.append(t);
+      return {
+        show(ev, lines) {
+          t.replaceChildren(...lines.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+          t.hidden = false;
+          const b = el.getBoundingClientRect();
+          let x = ev.clientX - b.left + 12, y = ev.clientY - b.top + 12;
+          if (x + t.offsetWidth > el.clientWidth) x = Math.max(0, ev.clientX - b.left - t.offsetWidth - 12);
+          t.style.left = x + 'px'; t.style.top = y + 'px';
+        },
+        hide() { t.hidden = true; },
+      };
+    },
+    textWidth(svg, strs) {
+      const g = svg.append('g');
+      let w = 0;
+      strs.forEach((s) => { const n = g.append('text').text(s).node(); w = Math.max(w, n.getComputedTextLength()); });
+      g.remove();
+      return w;
+    },
+    // horizontal stacked bars: rows [{label, parts:[{key,value,color,tip}], total, totalLabel}]
+    hstack(el, rows, opt) {
+      opt = opt || {};
+      const W = Math.max(240, el.clientWidth), bh = opt.barH || 22, gap = 8;
+      el.replaceChildren();
+      const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', opt.aria || '');
+      const lw = Math.ceil(AB.textWidth(svg, rows.map((r) => r.label))) + 10;
+      const rw = opt.noTotal ? 0 : Math.ceil(AB.textWidth(svg, rows.map((r) => r.totalLabel || ''))) + 8;
+      const H = rows.length * (bh + gap);
+      svg.attr('width', W).attr('height', H);
+      const max = opt.max || d3.max(rows, (r) => d3.sum(r.parts, (p) => p.value)) || 1;
+      const x = d3.scaleLinear().domain([0, max]).range([0, Math.max(40, W - lw - rw)]);
+      const tip = AB.tip(el);
+      rows.forEach((r, i) => {
+        const y = i * (bh + gap);
+        svg.append('text').attr('class', 'lbl').attr('x', lw - 10).attr('y', y + bh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(r.label);
+        let acc = 0;
+        r.parts.forEach((p) => {
+          svg.append('rect').attr('x', lw + x(acc)).attr('y', y).attr('width', Math.max(0, x(p.value))).attr('height', bh)
+            .style('fill', p.color).attr('rx', 2)
+            .on('mousemove', (ev) => tip.show(ev, p.tip)).on('mouseleave', () => tip.hide());
+          acc += p.value;
+        });
+        if (!opt.noTotal) svg.append('text').attr('x', lw + x(acc) + 6).attr('y', y + bh / 2).attr('dy', '0.35em').text(r.totalLabel);
+      });
+    },
+    // vertical histogram: bins [{x0,x1,n}] or stacked via keys
+    vbars(el, bins, opt) {
+      const W = Math.max(240, el.clientWidth), H = opt.height || 200;
+      el.replaceChildren();
+      const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', opt.aria || '');
+      const keys = opt.keys || ['n'];
+      const ymax = d3.max(bins, (b) => d3.sum(keys, (k) => b[k])) || 1;
+      const y = d3.scaleLinear().domain([0, ymax]).nice().range([H - 24, 6]);
+      const ml = Math.ceil(AB.textWidth(svg, y.ticks(4).map(AB.int))) + 8;
+      const x = d3.scaleLinear().domain([bins[0].x0, bins[bins.length - 1].x1]).range([ml, W - 8]);
+      svg.append('g').attr('class', 'grid').attr('transform', `translate(${ml},0)`)
+        .call(d3.axisLeft(y).ticks(4).tickSize(-(W - ml - 8)).tickFormat(AB.int)).call((g) => g.select('.domain').remove());
+      svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - 24})`)
+        .call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - ml) / 80))).tickFormat(opt.xfmt || AB.num));
+      if (opt.band) svg.append('rect').attr('x', x(opt.band[0])).attr('width', Math.max(1, x(opt.band[1]) - x(opt.band[0])))
+        .attr('y', H - 22).attr('height', 6).style('fill', AB.colors.gene).attr('rx', 2);
+      const tip = AB.tip(el);
+      bins.forEach((b) => {
+        let acc = 0;
+        keys.forEach((k, i) => {
+          const v = b[k];
+          svg.append('rect').attr('x', x(b.x0) + 0.5).attr('width', Math.max(0.5, x(b.x1) - x(b.x0) - 1))
+            .attr('y', y(acc + v)).attr('height', Math.max(0, y(acc) - y(acc + v)))
+            .style('fill', (opt.colors || [C[0]])[i])
+            .on('mousemove', (ev) => tip.show(ev, opt.tip(b))).on('mouseleave', () => tip.hide());
+          acc += v;
+        });
+      });
+    },
+  };
+
+  document.querySelectorAll('.ab-toggle button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      AB.subset = btn.getAttribute('data-subset');
+      document.querySelectorAll('.ab-toggle button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+      ['tab-coorte', 'prev', 'cats', 'numhist', 'tab-num'].forEach((n) => dash.draw(n));
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const ov = (field, fmt) => (el) => {
+    const d = dash.data('overview');
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    el.textContent = d.status === 'ok' && d.data[0] ? fmt(d.data[0][field]) : '—';
+  };
+  const I = (v) => AB.int(v), D = (v) => AB.dec1(v);
+  [['ld-vcf', 'amostras_vcf', I], ['ld-var', 'polimorficas', I], ['ld-both', 'fenotipados_com_vcf', I], ['ld-eur', 'eur_media_pct', D],
+   ['t-vcf', 'amostras_vcf', I], ['t-var', 'variantes', I], ['t-ph', 'fenotipados', I], ['t-both', 'fenotipados_com_vcf', I],
+   ['t-vonly', 'vcf_sem_fenotipo', I], ['t-ponly', 'fenotipados_sem_vcf', I], ['t-age', 'idade_mediana_vcf', D],
+   ['v-snv', 'snv', I], ['v-indel', 'indel', I], ['v-rs', 'com_rsid', I], ['v-miss', 'genotipos_faltantes_pct', (v) => AB.num(v)],
+   ['r-ini', 'regiao_inicio', I], ['r-fim', 'regiao_fim', I], ['n-vcf-a', 'amostras_vcf', I], ['n-vcf-b', 'amostras_vcf', I],
+   ['n-ph-btn', 'fenotipados', I], ['n-both-btn', 'fenotipados_com_vcf', I]]
+    .forEach(([n, f, fmt]) => dash.draw(n, ov(f, fmt)));
+
+  const sw = (n, c) => dash.draw(n, (el) => { el.style.background = c(); });
+  sw('sw-f', () => AB.colors.F); sw('sw-m', () => AB.colors.M); sw('sw-na', () => AB.colors.NA);
+  ['eur', 'afr', 'nam', 'eas'].forEach((k) => sw('sw-' + k, () => AB.colors[k.toUpperCase()]));
+  sw('sw-snv', () => AB.colors.SNV); sw('sw-ind', () => AB.colors.Indel);
+  sw('sw-snv2', () => AB.colors.SNV); sw('sw-ind2', () => AB.colors.Indel); sw('sw-gene', () => AB.colors.gene);
+
+  dash.draw('sexo', (el) => {
+    const r = AB.state(el, ['sex']); if (!r) return;
+    const rows = r[0];
+    const sets = ['Genotipados (VCF)', 'Fenotipados'];
+    const col = { Feminino: AB.colors.F, Masculino: AB.colors.M, 'Sem informação': AB.colors.NA };
+    AB.hstack(el, sets.map((s) => {
+      const rs = rows.filter((x) => x.conjunto === s);
+      const tot = d3.sum(rs, (x) => +x.n);
+      const f = rs.find((x) => x.sexo === 'Feminino');
+      return {
+        label: s,
+        parts: rs.map((x) => ({ value: (+x.n) / tot * 100, color: col[x.sexo], tip: [x.sexo, `${AB.int(+x.n)} (${AB.pct(+x.n / tot * 100)})`] })),
+        totalLabel: `${AB.pct(f ? +f.n / tot * 100 : 0)} F · n = ${AB.int(tot)}`,
+      };
+    }), { max: 100, barH: 26, aria: 'Proporção de sexo entre genotipados e fenotipados' });
+  });
+
+  dash.draw('autodecl', (el) => {
+    const r = AB.state(el, ['self_reported']); if (!r) return;
+    AB.hstack(el, r[0].map((x) => ({
+      label: x.grupo,
+      parts: [{ value: +x.n, color: dash.colors[0], tip: [x.grupo, `${AB.int(+x.n)} indivíduos (${AB.pct(+x.pct)})`] }],
+      totalLabel: `${AB.int(+x.n)} (${AB.pct(+x.pct)})`,
+    })), { aria: 'Número de indivíduos por cor/raça autodeclarada' });
+  });
+
+  dash.draw('ancgrupo', (el) => {
+    const r = AB.state(el, ['self_reported']); if (!r) return;
+    const K = ['EUR', 'AFR', 'NAM', 'EAS'];
+    AB.hstack(el, r[0].map((x) => ({
+      label: `${x.grupo} (${AB.int(+x.n)})`,
+      parts: K.map((k) => ({ value: +x[k] * 100, color: AB.colors[k], tip: [`${x.grupo} · ${k}`, `média ${AB.pct(+x[k] * 100)}`] })),
+    })), { max: 100, noTotal: true, aria: 'Proporção média de ancestralidade genética por grupo autodeclarado' });
+  });
+
+  dash.draw('anchist', (el) => {
+    const d = dash.data('ancestry_hist');
+    if (d.status !== 'ok') { el.replaceChildren(); if (d.status === 'error') { const p = document.createElement('p'); p.className = 'ab-err'; p.textContent = 'Não foi possível carregar estes dados.'; el.append(p); } return; }
+    el.replaceChildren();
+    const names = { EUR: 'Europeia (EUR)', AFR: 'Africana (AFR)', NAM: 'Nativo-americana (NAM)', EAS: 'Leste-asiática (EAS)' };
+    ['EUR', 'AFR', 'NAM', 'EAS'].forEach((k) => {
+      const box = document.createElement('div');
+      const h = document.createElement('div'); h.className = 'ab-tile-label'; h.textContent = names[k];
+      const c = document.createElement('div'); c.className = 'ab-chart';
+      box.append(h, c); el.append(box);
+      AB.vbars(c, d.data.filter((x) => x.componente === k).map((x) => ({ x0: +x.x0 * 100, x1: +x.x1 * 100, n: +x.n })), {
+        height: 150, colors: [AB.colors[k]], xfmt: (v) => v + '%', aria: `Histograma da proporção ${k}`,
+        tip: (b) => [`${names[k]}: ${b.x0}–${b.x1}%`, `${AB.int(b.n)} indivíduos`],
+      });
+    });
+  });
+
+  const fillTable = (el, rows, cols, keyFn) => {
+    el.replaceChildren(...rows.map((x) => {
+      const tr = document.createElement('tr');
+      if (keyFn) tr.setAttribute('data-key', keyFn(x));
+      cols.forEach((c) => { const td = document.createElement('td'); td.textContent = c(x); tr.append(td); });
+      return tr;
+    }));
+  };
+  dash.draw('tab-anc', (el) => {
+    const d = dash.data('ancestry_summary'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const p = (v) => AB.pct(+v * 100);
+    fillTable(el, d.data, [(x) => x.componente, (x) => p(x.media), (x) => p(x.mediana), (x) => p(x.p25), (x) => p(x.p75), (x) => AB.int(+x.n_acima_50)]);
+  });
+  dash.draw('tab-raw', (el) => {
+    const d = dash.data('self_reported_raw'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fillTable(el, d.data, [(x) => x.resposta, (x) => AB.int(+x.n)]);
+  });
+
+  dash.draw('classes', (el) => {
+    const r = AB.state(el, ['variant_classes']); if (!r) return;
+    AB.hstack(el, r[0].slice().sort((a, b) => a.ordem - b.ordem).map((x) => ({
+      label: x.classe,
+      parts: [
+        { value: +x.SNV, color: AB.colors.SNV, tip: [x.classe, `SNV: ${AB.int(+x.SNV)}`] },
+        { value: +x.Indel, color: AB.colors.Indel, tip: [x.classe, `Indel: ${AB.int(+x.Indel)}`] },
+      ],
+      totalLabel: AB.int(+x.total),
+    })), { aria: 'Número de variantes por classe de frequência alélica' });
+  });
+
+  const NOTCH1 = [136494433, 136546048]; // GRCh38, Ensembl ENSG00000148400
+  dash.draw('densidade', (el) => {
+    const r = AB.state(el, ['variant_density']); if (!r) return;
+    const mb = (v) => v / 1e6;
+    AB.vbars(el, r[0].map((x) => ({ x0: mb(+x.inicio), x1: mb(+x.fim), SNV: +x.SNV, Indel: +x.Indel, poli: +x.polimorficas })), {
+      keys: ['SNV', 'Indel'], colors: [AB.colors.SNV, AB.colors.Indel], height: 220, band: NOTCH1.map(mb),
+      xfmt: (v) => d3.format('.2f')(v).replace('.', ',') + ' Mb', aria: 'Número de variantes por janela de 5 kb ao longo da região de NOTCH1',
+      tip: (b) => [`chr9:${AB.int(Math.round(b.x0 * 1e6))}–${AB.int(Math.round(b.x1 * 1e6))}`, `${AB.int(b.SNV)} SNV · ${AB.int(b.Indel)} indel`, `${AB.int(b.poli)} polimórficas`],
+    });
+  });
+
+  dash.draw('tab-coorte', (el) => {
+    const d = dash.data('pheno_cohort'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fillTable(el, d.data, [(x) => x.coorte, (x) => x.sexo, (x) => AB.int(+x.n_fenotipo), (x) => AB.int(+x.n_com_vcf)], (x) => `${x.coorte},${encodeURIComponent(x.sexo)}`);
+  });
+
+  dash.draw('prev', (el) => {
+    const r = AB.state(el, ['pheno_binary']); if (!r) return;
+    const rows = r[0].filter((x) => x.subset === AB.subset);
+    AB.hstack(el, rows.map((x) => ({
+      label: x.variavel,
+      parts: [{ value: +x.prevalencia, color: dash.colors[0], tip: [x.variavel, `${AB.int(+x.n_sim)} de ${AB.int(+x.n_validos)} (${AB.pct(+x.prevalencia)})`, x.dominio] }],
+      totalLabel: AB.pct(+x.prevalencia),
+    })), { max: 100, barH: 18, aria: 'Prevalência de condições autorreferidas, hábitos e componentes de fragilidade' });
+  });
+
+  dash.draw('cats', (el) => {
+    const d = dash.data('pheno_categorical');
+    if (d.status !== 'ok') { el.replaceChildren(); return; }
+    el.replaceChildren();
+    const rows = d.data.filter((x) => x.subset === AB.subset);
+    [...new Set(rows.map((x) => x.variavel))].forEach((v, i) => {
+      const rs = rows.filter((x) => x.variavel === v).sort((a, b) => a.ordem - b.ordem);
+      const tot = d3.sum(rs, (x) => +x.n);
+      const h = document.createElement('div'); h.className = 'ab-tile-label'; h.textContent = `${v} (n = ${AB.int(tot)})`;
+      h.style.margin = i ? 'var(--cds-gap-md) 0 var(--cds-gap-xs)' : '0 0 var(--cds-gap-xs)';
+      const c = document.createElement('div'); c.className = 'ab-chart'; c.style.minHeight = '0';
+      el.append(h, c);
+      AB.hstack(c, rs.map((x) => ({
+        label: x.nivel,
+        parts: [{ value: +x.n, color: dash.colors[i % dash.colors.length], tip: [`${v}: ${x.nivel}`, `${AB.int(+x.n)} (${AB.pct(+x.n / tot * 100)})`] }],
+        totalLabel: `${AB.int(+x.n)} (${AB.pct(+x.n / tot * 100)})`,
+      })), { barH: 14, aria: v });
+    });
+  });
+
+  dash.draw('numsel', (sel) => {
+    const d = dash.data('pheno_numeric');
+    const rows = d.status === 'ok' ? d.data.filter((x) => x.subset === 'todos') : [];
+    sel.replaceChildren(...rows.map((x) => new Option(x.unidade ? `${x.variavel} (${x.unidade})` : x.variavel, x.var)));
+    if (rows.length) sel.value = AB.numVar;
+    sel.onchange = () => { AB.numVar = sel.value; dash.draw('numhist'); };
+  });
+
+  dash.draw('numhist', (el) => {
+    const r = AB.state(el, ['pheno_hist', 'pheno_numeric']); if (!r) return;
+    const meta = r[1].find((x) => x.subset === AB.subset && x.var === AB.numVar);
+    const bins = r[0].filter((x) => x.subset === AB.subset && x.var === AB.numVar).map((x) => ({ x0: +x.x0, x1: +x.x1, n: +x.n }));
+    if (!bins.length) { el.replaceChildren(); return; }
+    const u = meta && meta.unidade ? ' ' + meta.unidade : '';
+    AB.vbars(el, bins, {
+      height: 240, aria: `Histograma de ${meta ? meta.variavel : AB.numVar}`,
+      tip: (b) => [`${AB.num(b.x0)}–${AB.num(b.x1)}${u}`, `${AB.int(b.n)} indivíduos`],
+    });
+  });
+
+  dash.draw('tab-num', (el) => {
+    const d = dash.data('pheno_numeric'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const rows = d.data.filter((x) => x.subset === AB.subset);
+    fillTable(el, rows, [(x) => x.variavel, (x) => x.unidade || '', (x) => AB.int(+x.n), (x) => AB.int(+x.faltantes),
+      (x) => AB.num(+x.media), (x) => AB.num(+x.dp), (x) => AB.num(+x.min), (x) => AB.num(+x.p25), (x) => AB.num(+x.mediana), (x) => AB.num(+x.p75), (x) => AB.num(+x.max)],
+      (x) => `${x.subset},${x.var}`);
+  });
+})();
+</script>

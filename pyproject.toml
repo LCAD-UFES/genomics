@@ -74,6 +74,15 @@ legacy = [
     "scipy",
     "torch",
 ]
+# Statistical analyses of clinical cohorts (e.g. scripts/experiments/abraom_dataset_stats/).
+stats = [
+    "numpy",
+    "openpyxl",
+    "pandas",
+    "pysam",
+    "scipy",
+    "statsmodels",
+]
 test = [
     "pytest",
 ]
@@ -90,9 +99,11 @@ all = [
     "mkdocs-glightbox>=0.4",
     "mkdocs-material>=9.5",
     "numpy",
+    "openpyxl",
     "pandas",
     "plotnine",
     "psutil",
+    "pysam",
     "pyarrow",
     "pydantic>=2",
     "pytest",
@@ -101,6 +112,7 @@ all = [
     "rich",
     "scikit-learn",
     "scipy",
+    "statsmodels",
     "torch",
 ]
 

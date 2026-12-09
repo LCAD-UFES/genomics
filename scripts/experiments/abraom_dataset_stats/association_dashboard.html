@@ -1,0 +1,464 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="freeform">
+<style>
+.as { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.as h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.as h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+.as h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.as p, .as li { line-height: 1.55; max-width: 78ch; }
+.as a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.as-lede { margin: var(--cds-gap-sm) 0 0; }
+.as-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); }
+.as-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+.as-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.as-tl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.as-tv { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); }
+.as-ts { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.as-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); }
+.as-chart { position: relative; min-height: 220px; }
+.as-chart svg { display: block; overflow: visible; }
+.as-chart text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+.as-chart .lbl { fill: var(--color-fg); }
+.as-chart .grid line { stroke: var(--cds-chart-grid); }
+.as-chart .grid path { stroke: none; }
+.as-chart .axis path, .as-chart .axis line { stroke: var(--cds-chart-axis); }
+.as-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.as-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.as-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.as-swl { width: 16px; height: 0; border-top: 2px dashed; display: inline-block; }
+.as-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 5; }
+.as-tip div + div { color: var(--cds-text-secondary); }
+.as-tw { overflow-x: auto; }
+.as table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.as th, .as td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.as th:first-child, .as td:first-child, .as th.l, .as td.l { text-align: left; }
+.as th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+.as tr.hit td { font-weight: var(--cds-font-weight-medium); }
+.as-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-md); }
+.as-steps li { counter-increment: s; position: relative; padding-left: 36px; }
+.as-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--color-panel); border: 1px solid var(--color-border-line); display: flex; align-items: center; justify-content: center; font-size: var(--cds-font-size-caption); }
+.as-formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--cds-font-size-caption); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 8px 10px; overflow-x: auto; white-space: pre; margin: var(--cds-gap-xs) 0; }
+.as-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-sm); }
+.as-err { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+.as details { line-height: 1.55; }
+.as details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.as dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: var(--cds-gap-sm) 0 0; }
+.as dt { font-weight: var(--cds-font-weight-medium); }
+.as dd { margin: 0; color: var(--color-fg-muted); }
+.as-refs li { margin-bottom: 6px; }
+</style>
+
+<div class="as">
+  <header id="topo">
+    <h1>Associação genética na região de NOTCH1 — ABraOM / SABE</h1>
+    <span data-draw="lede-pick" data-source="scan_info"></span>
+    <p class="as-lede" id="lede-null" data-read lang="pt-BR">Nenhuma das <span data-draw="l-traits" data-source="scan_info" data-field="caracteristicas" data-row="0">—</span> variáveis clínicas testadas mostrou associação significativa com as variantes da região de NOTCH1 depois do ajuste por idade, sexo, coorte e ancestralidade. O menor q (taxa de falsas descobertas) foi <span data-draw="l-minq" data-source="scan_info" data-field="min_q_full" data-row="0">—</span>, e nenhum teste passou o limiar do estudo.</p>
+    <p class="as-lede" id="lede-hit" data-read lang="pt-BR" hidden><span data-draw="l-hits" data-source="scan_info" data-field="n_estudo_full" data-row="0">—</span> teste(s) passaram o limiar de Bonferroni do estudo no modelo completo; veja a tabela de melhores resultados por variável.</p>
+  </header>
+
+  <section id="resumo" class="as-tiles">
+    <div class="as-card"><div class="as-tl">Pessoas analisadas</div><div class="as-tv" data-draw="t-people" data-source="scan_info" data-field="pessoas" data-row="0">—</div><div class="as-ts">com genótipo, idade, sexo e ancestralidade</div></div>
+    <div class="as-card"><div class="as-tl">Variantes testadas uma a uma</div><div class="as-tv" data-draw="t-var" data-source="scan_info" data-field="variantes_comuns" data-row="0">—</div><div class="as-ts">frequência do alelo menor ≥ 1%</div></div>
+    <div class="as-card"><div class="as-tl">Variantes raras no burden</div><div class="as-tv" data-draw="t-bur" data-source="scan_info" data-field="variantes_burden" data-row="0">—</div><div class="as-ts">dentro do gene NOTCH1</div></div>
+    <div class="as-card"><div class="as-tl">Variáveis clínicas</div><div class="as-tv" data-draw="t-tr" data-source="scan_info" data-field="caracteristicas" data-row="0">—</div><div class="as-ts">contínuas e binárias</div></div>
+    <div class="as-card"><div class="as-tl">Testes independentes (M<sub>eff</sub>)</div><div class="as-tv" data-draw="t-meff" data-source="scan_info" data-field="m_eff" data-row="0">—</div><div class="as-ts">por variável, descontando o LD</div></div>
+    <div class="as-card"><div class="as-tl">Limiar do estudo</div><div class="as-tv" data-draw="t-thr" data-source="scan_info" data-field="limiar_estudo" data-row="0">—</div><div class="as-ts">p que precisa ser batido</div></div>
+  </section>
+
+  <section id="metodo">
+    <h2>O que foi feito</h2>
+    <p>Para cada variável clínica e cada variante genética, perguntamos: <em>pessoas que carregam mais cópias deste alelo têm, em média, um valor diferente desta variável, comparando pessoas de mesma idade, sexo, coorte e ancestralidade?</em> É o mesmo desenho de um <a href="https://doi.org/10.1038/s43586-021-00056-9" target="_blank" rel="noopener">estudo de associação genômica (GWAS)</a>, só que restrito à região de <a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000148400" target="_blank" rel="noopener">NOTCH1</a> (chr9, hg38) que veio no VCF do <a href="https://doi.org/10.1038/s41467-022-28648-3" target="_blank" rel="noopener">ABraOM/SABE</a>.</p>
+    <ol class="as-steps">
+      <li><strong>Genótipo como número.</strong> Cada pessoa recebe g = 0, 1 ou 2, o número de cópias do alelo alternativo (modelo aditivo). REF e ALT seguem o genoma de referência hg38: a exportação do PLINK tinha trocado os dois em 130 variantes, e isso foi corrigido antes da análise. Os poucos genótipos faltantes (0,4%) recebem a média da variante.</li>
+      <li><strong>Variáveis contínuas: regressão linear.</strong> Antes, cada variável passa por uma <a href="https://doi.org/10.1007/s10519-009-9281-0" target="_blank" rel="noopener">transformação normal por postos</a>, que deixa a distribuição normal e impede que valores extremos (PCR, ferritina) dominem o resultado. Depois ajustamos, por <a href="https://www.statsmodels.org/stable/regression.html" target="_blank" rel="noopener">mínimos quadrados (statsmodels OLS)</a>:
+        <div class="as-formula">y* = β₀ + β_g·g + γ₁·idade + γ₂·sexo + γ₃·coorte + γ₄·AFR + γ₅·NAM + γ₆·EAS + ε
+t = β̂_g / EP(β̂_g)   →   p pela distribuição t</div>
+        β_g é quantos desvios-padrão a variável muda por cópia do alelo.</li>
+      <li><strong>Variáveis binárias: regressão logística.</strong> Para doenças e escores 0/1, a <a href="https://en.wikipedia.org/wiki/Logistic_regression" target="_blank" rel="noopener">regressão logística</a> (<a href="https://www.statsmodels.org/stable/generated/statsmodels.discrete.discrete_model.Logit.html" target="_blank" rel="noopener">statsmodels Logit</a>) modela a chance de ter a condição:
+        <div class="as-formula">log[ P(y=1) / P(y=0) ] = β₀ + β_g·g + γᵀ·covariáveis
+z = β̂_g / EP(β̂_g)  (teste de Wald),   odds ratio por alelo = e^β̂_g</div></li>
+      <li><strong>O que "ajustar" significa.</strong> Pelo <a href="https://en.wikipedia.org/wiki/Frisch%E2%80%93Waugh%E2%80%93Lovell_theorem" target="_blank" rel="noopener">teorema de Frisch–Waugh–Lovell</a>, o β̂_g da regressão completa é igual a regredir o resíduo da variável no resíduo do genótipo, ambos depois de tirar o que idade, sexo, coorte e ancestralidade explicam:
+        <div class="as-formula">β̂_g = g̃ᵀỹ / g̃ᵀg̃</div>
+        O teste só usa a parte do genótipo que <em>não</em> é previsível pela ancestralidade nem pelas outras covariáveis. Idade entra por década, sexo como 1 = masculino, coorte como indicadores de B-06 e C-10 (A-00 é a referência), e ancestralidade como as proporções AFR, NAM e EAS (EUR é a referência, porque as quatro somam 1).</li>
+      <li><strong>Teste de burden.</strong> Variantes raras demais para testar uma a uma foram somadas: para cada pessoa, contamos quantos alelos raros (frequência &lt; 1%) ela carrega dentro do gene NOTCH1, e essa contagem entra no lugar de g. É o <a href="https://doi.org/10.1016/j.ajhg.2014.06.009" target="_blank" rel="noopener">teste de burden</a> mais simples.</li>
+      <li><strong>Correção para múltiplos testes.</strong> Variantes vizinhas são correlacionadas (<a href="https://en.wikipedia.org/wiki/Linkage_disequilibrium" target="_blank" rel="noopener">desequilíbrio de ligação</a>), então elas não equivalem a testes independentes. O número efetivo de testes vem dos autovalores λ da matriz de correlação entre genótipos (<a href="https://doi.org/10.1038/sj.hdy.6800717" target="_blank" rel="noopener">Li &amp; Ji, 2005</a>). O limiar do estudo é Bonferroni sobre M<sub>eff</sub> × variáveis, e o q de cada teste vem de <a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x" target="_blank" rel="noopener">Benjamini–Hochberg</a>:
+        <div class="as-formula">M_eff = Σ [ 1(λ ≥ 1) + (λ − ⌊λ⌋) ]
+limiar do estudo = 0,05 / (M_eff × nº de variáveis)</div></li>
+    </ol>
+  </section>
+
+  <section id="modelos">
+    <h2>O efeito de cada ajuste</h2>
+    <p>Rodamos tudo três vezes: sem covariáveis, com idade, sexo e coorte, e com ancestralidade também. Se não houvesse nenhuma associação real, cerca de 1 em cada 1000 testes daria p &lt; 0,001 só por acaso (linha tracejada). Só o modelo com ancestralidade fica dentro do esperado.</p>
+    <div class="as-grid2">
+      <div class="as-card">
+        <h3>Testes com p &lt; 0,001, observado vs. esperado</h3>
+        <div class="as-legend"><span><i class="as-sw" data-draw="sw-obs"></i>Observado</span><span><i class="as-swl" data-draw="sw-exp"></i>Esperado por acaso</span></div>
+        <div class="as-chart" id="chart-models" data-draw="models" data-source="by_model"></div>
+      </div>
+      <div class="as-card as-tw">
+        <h3>Resumo por modelo</h3>
+        <table id="tab-models" data-source="by_model" data-row-key="modelo">
+          <thead><tr><th data-field="rotulo">Modelo</th><th data-field="testes">Testes</th><th data-field="p_menor_1e3">p &lt; 0,001</th><th data-field="esperado_1e3">Esperado</th><th data-field="p_por_caract">Passa por variável</th><th data-field="p_estudo">Passa no estudo</th><th data-field="mediana_p">Mediana de p</th></tr></thead>
+          <tbody data-draw="tab-models"></tbody>
+        </table>
+        <p class="as-muted" style="margin-top: var(--cds-gap-sm)">"Passa por variável": p &lt; 0,05 / M<sub>eff</sub>. "Passa no estudo": p abaixo do limiar do estudo.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="qq">
+    <h2>Gráfico Q-Q</h2>
+    <p>Um <a href="https://en.wikipedia.org/wiki/Q%E2%80%93Q_plot" target="_blank" rel="noopener">gráfico Q-Q</a> ordena os p-valores e compara cada um com o que se esperaria se não houvesse associação nenhuma. Pontos sobre a diagonal: nada além do acaso. Uma cauda que sobe acima da diagonal indica sinal real ou confundimento. Aqui, os modelos sem ancestralidade sobem um pouco; com ancestralidade, a curva fica na diagonal.</p>
+    <div class="as-card">
+      <div class="as-legend"><span><i class="as-sw" data-draw="sw-raw"></i>Sem ajuste</span><span><i class="as-sw" data-draw="sw-demo"></i>Idade + sexo + coorte</span><span><i class="as-sw" data-draw="sw-full"></i>+ ancestralidade</span><span><i class="as-swl" data-draw="sw-diag"></i>Esperado sob a hipótese nula</span></div>
+      <div class="as-chart" id="chart-qq" data-draw="qq" data-source="qq" style="min-height: 320px"></div>
+      <p class="as-muted">Eixos em −log₁₀(p): 3 corresponde a p = 0,001, e 5 a p = 0,00001.</p>
+    </div>
+  </section>
+
+  <section id="regional">
+    <h2>Resultados ao longo da região</h2>
+    <p>Cada ponto é uma variante, na sua posição no cromossomo 9, com a altura dada pelo −log₁₀(p) no modelo completo. Quanto mais alto, menor o p. As linhas tracejadas são os limiares por variável e do estudo; a faixa embaixo marca o gene NOTCH1.</p>
+    <div class="as-card">
+      <div class="as-row">
+        <select class="dash-select" data-draw="trait-sel" aria-label="Variável clínica" data-source="traits top_by_trait"></select>
+      </div>
+      <div class="as-legend"><span><i class="as-sw" data-draw="sw-pt"></i>Variante</span><span><i class="as-swl" data-draw="sw-thr1"></i>Limiar por variável</span><span><i class="as-swl" data-draw="sw-thr2"></i>Limiar do estudo</span><span><i class="as-sw" data-draw="sw-gene"></i>Gene NOTCH1</span></div>
+      <div class="as-chart" id="chart-regional" data-draw="regional" data-source="regional scan_info top_by_trait" style="min-height: 300px"></div>
+    </div>
+  </section>
+
+  <section id="melhores">
+    <h2>Melhor resultado de cada variável</h2>
+    <p>Para cada variável, a variante com menor p no modelo completo. O efeito é β em desvios-padrão para variáveis contínuas e odds ratio por alelo para as binárias. Em destaque, as que passam a correção por variável. Com tantas variáveis, por acaso já se esperariam cerca de <span data-draw="exp-trait" data-source="scan_info" data-field="esperado_por_caract" data-row="0">—</span> dessas.</p>
+    <div class="as-card as-tw">
+      <table id="tab-top" data-source="top_by_trait" data-row-key="caracteristica">
+        <thead><tr><th data-field="caracteristica">Variável</th><th data-field="tipo" class="l">Tipo</th><th data-field="n">N</th><th data-field="casos">Casos</th><th data-field="variante" class="l">Variante</th><th data-field="pos">Posição</th><th data-field="freq_alt">Freq. ALT</th><th data-field="efeito">Efeito</th><th data-field="p">p</th><th data-field="p_bonf_caract">p corrigido (variável)</th><th data-field="q_bh">q (FDR)</th></tr></thead>
+        <tbody data-draw="tab-top"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="confundimento">
+    <h2>Confundimento por ancestralidade</h2>
+    <p>A ancestralidade é um <a href="https://en.wikipedia.org/wiki/Confounding" target="_blank" rel="noopener">confundidor</a> quando muda ao mesmo tempo a frequência de um alelo e a variável clínica (por ambiente, nível socioeconômico ou outros genes). Sem ajuste, isso aparece como associação. É o mesmo problema de <a href="https://doi.org/10.1038/ng1847" target="_blank" rel="noopener">estratificação populacional</a> que, em GWAS, se corrige com componentes principais; aqui usamos as proporções de ancestralidade global.</p>
+    <p>O caso mais claro: a contagem de variantes raras de NOTCH1 parecia associada ao mMEEM (cognição). Genomas com mais ancestralidade africana carregam mais variantes raras, e o mMEEM acompanha a escolaridade, que neste estudo varia com a ancestralidade. Com a ancestralidade no modelo, a associação some. A tabela mostra os testes com p &lt; 0,001 no modelo sem ajuste e o que aconteceu com eles.</p>
+    <div class="as-grid2">
+      <div class="as-card">
+        <h3>−log₁₀(p) de cada teste nos três modelos</h3>
+        <div class="as-chart" id="chart-conf" data-draw="conf" data-source="confounding" style="min-height: 300px"></div>
+      </div>
+      <div class="as-card as-tw">
+        <table id="tab-conf" data-source="confounding" data-row-key="caracteristica,variante">
+          <thead><tr><th data-field="caracteristica">Variável</th><th data-field="variante" class="l">Variante</th><th data-field="p_raw">p sem ajuste</th><th data-field="p_demo">p idade/sexo/coorte</th><th data-field="p_full">p + ancestralidade</th></tr></thead>
+          <tbody data-draw="tab-conf"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section id="burden">
+    <h2>Teste de burden de variantes raras em NOTCH1</h2>
+    <p>Um resultado por variável, no modelo completo. Nenhum passa sequer a correção por variável. A contagem inclui variantes não codificantes (o VCF não tem anotação), o que dilui um eventual efeito de variantes que alteram a proteína.</p>
+    <div class="as-card">
+      <div class="as-chart" id="chart-burden" data-draw="burden" data-source="burden scan_info" style="min-height: 300px"></div>
+    </div>
+  </section>
+
+  <section id="interpretacao">
+    <h2>Como interpretar</h2>
+    <ul>
+      <li><strong>Não há sinal detectável nesta região.</strong> O número de p-valores pequenos é o esperado por acaso, nenhum teste passa o limiar do estudo, e o menor q está longe de 0,05.</li>
+      <li><strong>Ureia e creatinina repetem a mesma variante (rs117727231).</strong> As duas medem função renal, então não são achados independentes. É um candidato para tentar replicar nos próximos dados, não um resultado.</li>
+      <li><strong>Ausência de evidência não é evidência de ausência.</strong> Com cerca de 1100 pessoas, só efeitos grandes seriam detectados. Efeitos típicos de variantes comuns em características complexas são bem menores.</li>
+      <li><strong>Para o pipeline de predição:</strong> com só esta região, nenhuma variável clínica é um alvo promissor. A ancestralidade serve como controle positivo; o resto depende de genótipos de mais regiões.</li>
+    </ul>
+    <details>
+      <summary>Limitações</summary>
+      <ul>
+        <li>A ancestralidade é global (proporções no genoma todo), não a ancestralidade local da própria região.</li>
+        <li>Não há ajuste por parentesco: não temos uma matriz de parentesco para um modelo misto.</li>
+        <li>As doenças são autorreferidas e algumas variáveis misturam condições diferentes (evento cardiovascular inclui arritmia, infarto e coração aumentado).</li>
+        <li>Álcool, infarto e coração aumentado ficaram de fora por terem menos de 50 casos. Variantes com menos de 10 cópias do alelo menor na amostra também.</li>
+        <li>O teste de Wald da regressão logística pode ser impreciso para variantes raras com poucos casos.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Glossário</summary>
+      <dl>
+        <dt>p-valor</dt><dd>Probabilidade de ver uma associação pelo menos tão forte se não houvesse efeito nenhum.</dd>
+        <dt>q (FDR)</dt><dd>A menor taxa de falsas descobertas em que o teste seria declarado significativo.</dd>
+        <dt>MAF</dt><dd>Frequência do alelo menos comum na amostra.</dd>
+        <dt>LD</dt><dd>Desequilíbrio de ligação: variantes próximas tendem a ser herdadas juntas, então seus testes são correlacionados.</dd>
+        <dt>Odds ratio</dt><dd>Quanto a chance da condição é multiplicada por cada cópia do alelo.</dd>
+        <dt>Burden</dt><dd>Soma de variantes raras por pessoa, testada como uma única variável.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section id="referencias">
+    <h2>Referências</h2>
+    <ol class="as-refs">
+      <li>Uffelmann E. et al. Genome-wide association studies. <em>Nature Reviews Methods Primers</em> (2021). <a href="https://doi.org/10.1038/s43586-021-00056-9" target="_blank" rel="noopener">doi:10.1038/s43586-021-00056-9</a></li>
+      <li>Naslavsky M. S. et al. Whole-genome sequencing of 1,171 elderly admixed individuals from Brazil. <em>Nature Communications</em> (2022). <a href="https://doi.org/10.1038/s41467-022-28648-3" target="_blank" rel="noopener">doi:10.1038/s41467-022-28648-3</a></li>
+      <li>Price A. L. et al. Principal components analysis corrects for stratification in genome-wide association studies. <em>Nature Genetics</em> (2006). <a href="https://doi.org/10.1038/ng1847" target="_blank" rel="noopener">doi:10.1038/ng1847</a></li>
+      <li>Li J. &amp; Ji L. Adjusting multiple testing in multilocus analyses using the eigenvalues of a correlation matrix. <em>Heredity</em> (2005). <a href="https://doi.org/10.1038/sj.hdy.6800717" target="_blank" rel="noopener">doi:10.1038/sj.hdy.6800717</a></li>
+      <li>Benjamini Y. &amp; Hochberg Y. Controlling the false discovery rate. <em>JRSS B</em> (1995). <a href="https://doi.org/10.1111/j.2517-6161.1995.tb02031.x" target="_blank" rel="noopener">doi:10.1111/j.2517-6161.1995.tb02031.x</a></li>
+      <li>Beasley T. M. et al. Rank-based inverse normal transformations are increasingly used, but are they merited? <em>Behavior Genetics</em> (2009). <a href="https://doi.org/10.1007/s10519-009-9281-0" target="_blank" rel="noopener">doi:10.1007/s10519-009-9281-0</a></li>
+      <li>Lee S. et al. Rare-variant association analysis: study designs and statistical tests. <em>American Journal of Human Genetics</em> (2014). <a href="https://doi.org/10.1016/j.ajhg.2014.06.009" target="_blank" rel="noopener">doi:10.1016/j.ajhg.2014.06.009</a></li>
+      <li>Documentação do statsmodels: <a href="https://www.statsmodels.org/stable/regression.html" target="_blank" rel="noopener">regressão linear</a> e <a href="https://www.statsmodels.org/stable/generated/statsmodels.discrete.discrete_model.Logit.html" target="_blank" rel="noopener">Logit</a>.</li>
+    </ol>
+    <p class="as-muted">Código: <code>scripts/experiments/abraom_dataset_stats/notch1_association_scan.py</code> e <code>association_dashboard_tables.py</code> no repositório genomics. Todas as tabelas desta página são agregadas; nenhum dado individual foi publicado.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  const loc = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['R$', ''] });
+  const C = dash.colors;
+  const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  window.AS = {
+    trait: null,
+    loc,
+    int: loc.format(',d'),
+    f2: loc.format(',.2f'),
+    f3: loc.format(',.3f'),
+    p(v) {
+      if (v == null || !isFinite(v)) return '—';
+      if (v >= 0.001) return loc.format(',.3f')(v);
+      const e = Math.floor(Math.log10(v));
+      const m = v / Math.pow(10, e);
+      return loc.format(',.1f')(m) + '×10' + String(e).split('').map((c) => SUP[c]).join('');
+    },
+    col: { raw: C[1], demo: C[2], full: C[0], pt: C[0], gene: 'var(--cds-chart-reference)', thr1: 'var(--cds-chart-muted)', thr2: 'var(--cds-chart-status-critical)' },
+    state(el, ids) {
+      const ds = ids.map((id) => dash.data(id));
+      el.classList.toggle('dash-skeleton', ds.some((d) => d.status === 'loading'));
+      if (ds.every((d) => d.status === 'ok')) return ds.map((d) => d.data);
+      el.replaceChildren();
+      if (ds.some((d) => d.status === 'error')) { const p = document.createElement('p'); p.className = 'as-err'; p.textContent = 'Não foi possível carregar estes dados.'; el.append(p); }
+      return null;
+    },
+    tip(el) {
+      el.style.position = 'relative';
+      const t = document.createElement('div');
+      t.className = 'as-tip'; t.hidden = true; el.append(t);
+      return {
+        show(ev, lines) {
+          t.replaceChildren(...lines.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+          t.hidden = false;
+          const b = el.getBoundingClientRect();
+          let x = ev.clientX - b.left + 12;
+          const y = ev.clientY - b.top + 12;
+          if (x + t.offsetWidth > el.clientWidth) x = Math.max(0, ev.clientX - b.left - t.offsetWidth - 12);
+          t.style.left = x + 'px'; t.style.top = y + 'px';
+        },
+        hide() { t.hidden = true; },
+      };
+    },
+    tw(svg, strs) {
+      const g = svg.append('g'); let w = 0;
+      strs.forEach((s) => { w = Math.max(w, g.append('text').text(s).node().getComputedTextLength()); });
+      g.remove(); return w;
+    },
+    // axes frame: returns {svg, x, y, ml}
+    frame(el, H, xdom, ydom, opt) {
+      const W = Math.max(260, el.clientWidth);
+      el.replaceChildren();
+      const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', opt.aria);
+      const y = d3.scaleLinear().domain(ydom).nice().range([H - 34, 8]);
+      const yfmt = opt.yfmt || ((v) => loc.format(',~f')(v));
+      const ml = Math.ceil(AS.tw(svg, y.ticks(5).map(yfmt))) + 22;
+      const x = d3.scaleLinear().domain(xdom).range([ml, W - 10]);
+      svg.append('g').attr('class', 'grid').attr('transform', `translate(${ml},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - ml - 10)).tickFormat(yfmt));
+      svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - 34})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor((W - ml) / 90))).tickFormat(opt.xfmt || ((v) => loc.format(',~f')(v))));
+      if (opt.xlab) svg.append('text').attr('x', (ml + W - 10) / 2).attr('y', H - 2).attr('text-anchor', 'middle').text(opt.xlab);
+      if (opt.ylab) svg.append('text').attr('transform', `translate(10,${(H - 34) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text(opt.ylab);
+      return { svg, x, y, W, ml };
+    },
+  };
+})();
+</script>
+
+<script>
+(function () {
+  const info = (field, fmt) => (el) => {
+    const d = dash.data('scan_info');
+    el.classList.toggle('dash-skeleton', d.status === 'loading');
+    el.textContent = d.status === 'ok' && d.data[0] ? fmt(d.data[0][field]) : '—';
+  };
+  const I = (v) => AS.int(v);
+  [['l-traits', 'caracteristicas', I], ['l-minq', 'min_q_full', (v) => AS.f2(v)], ['l-hits', 'n_estudo_full', I],
+   ['t-people', 'pessoas', I], ['t-var', 'variantes_comuns', I], ['t-bur', 'variantes_burden', I], ['t-tr', 'caracteristicas', I],
+   ['t-meff', 'm_eff', I], ['t-thr', 'limiar_estudo', (v) => AS.p(v)], ['exp-trait', 'esperado_por_caract', (v) => loc1(v)]]
+    .forEach(([n, f, fmt]) => dash.draw(n, info(f, fmt)));
+  function loc1(v) { return d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['', ''] }).format(',.1f')(v); }
+
+  dash.draw('lede-pick', () => {
+    const d = dash.data('scan_info');
+    if (d.status !== 'ok' || !d.data[0]) return;
+    const hit = +d.data[0].n_estudo_full > 0 || +d.data[0].n_q05_full > 0;
+    document.querySelectorAll('#lede-null').forEach((e) => { e.hidden = hit; });
+    document.querySelectorAll('#lede-hit').forEach((e) => { e.hidden = !hit; });
+  });
+
+  const sw = (n, c, line) => dash.draw(n, (el) => { if (line) el.style.borderTopColor = c; else el.style.background = c; });
+  sw('sw-obs', AS.col.full); sw('sw-exp', 'var(--cds-chart-reference)', true);
+  sw('sw-raw', AS.col.raw); sw('sw-demo', AS.col.demo); sw('sw-full', AS.col.full); sw('sw-diag', 'var(--cds-chart-reference)', true);
+  sw('sw-pt', AS.col.pt); sw('sw-thr1', AS.col.thr1, true); sw('sw-thr2', AS.col.thr2, true); sw('sw-gene', AS.col.gene);
+
+  const fill = (el, rows, cols, keyFn, hitFn) => {
+    el.replaceChildren(...rows.map((x) => {
+      const tr = document.createElement('tr');
+      if (keyFn) tr.setAttribute('data-key', keyFn(x));
+      if (hitFn && hitFn(x)) tr.className = 'hit';
+      cols.forEach(([fn, cls]) => { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = fn(x); tr.append(td); });
+      return tr;
+    }));
+  };
+
+  dash.draw('models', (el) => {
+    const r = AS.state(el, ['by_model']); if (!r) return;
+    const rows = r[0].slice().sort((a, b) => a.ordem - b.ordem);
+    const W = Math.max(260, el.clientWidth), bh = 26, gap = 14;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Testes com p menor que 0,001 em cada modelo, comparados ao esperado por acaso');
+    const lw = Math.ceil(AS.tw(svg, rows.map((x) => x.rotulo))) + 10;
+    const H = rows.length * (bh + gap);
+    svg.attr('width', W).attr('height', H);
+    const max = d3.max(rows, (x) => Math.max(+x.p_menor_1e3, +x.esperado_1e3)) * 1.15;
+    const x = d3.scaleLinear().domain([0, max]).range([0, W - lw - 40]);
+    const tip = AS.tip(el);
+    rows.forEach((row, i) => {
+      const y = i * (bh + gap);
+      svg.append('text').attr('class', 'lbl').attr('x', lw - 10).attr('y', y + bh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(row.rotulo);
+      svg.append('rect').attr('x', lw).attr('y', y).attr('width', x(+row.p_menor_1e3)).attr('height', bh).attr('rx', 2).style('fill', AS.col[row.modelo])
+        .on('mousemove', (ev) => tip.show(ev, [row.rotulo, `${AS.int(+row.p_menor_1e3)} testes com p < 0,001`, `esperado por acaso: ${row.esperado_1e3}`])).on('mouseleave', () => tip.hide());
+      svg.append('line').attr('x1', lw + x(+row.esperado_1e3)).attr('x2', lw + x(+row.esperado_1e3)).attr('y1', y - 3).attr('y2', y + bh + 3)
+        .style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 2).style('stroke-dasharray', '4 3');
+      svg.append('text').attr('x', lw + x(Math.max(+row.p_menor_1e3, +row.esperado_1e3)) + 6).attr('y', y + bh / 2).attr('dy', '0.35em').text(AS.int(+row.p_menor_1e3));
+    });
+  });
+
+  dash.draw('tab-models', (el) => {
+    const d = dash.data('by_model'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fill(el, d.data.slice().sort((a, b) => a.ordem - b.ordem), [[(x) => x.rotulo], [(x) => AS.int(+x.testes)], [(x) => AS.int(+x.p_menor_1e3)],
+      [(x) => String(x.esperado_1e3).replace('.', ',')], [(x) => AS.int(+x.p_por_caract)], [(x) => AS.int(+x.p_estudo)], [(x) => AS.f3(+x.mediana_p)]], (x) => x.modelo);
+  });
+
+  dash.draw('qq', (el) => {
+    const r = AS.state(el, ['qq']); if (!r) return;
+    const rows = r[0];
+    const mx = d3.max(rows, (x) => Math.max(+x.esperado, +x.observado));
+    const f = AS.frame(el, 320, [0, d3.max(rows, (x) => +x.esperado)], [0, mx], { aria: 'Gráfico Q-Q dos p-valores nos três modelos', xlab: 'esperado −log₁₀(p)', ylab: 'observado −log₁₀(p)' });
+    const lim = Math.min(f.x.domain()[1], f.y.domain()[1]);
+    f.svg.append('line').attr('x1', f.x(0)).attr('y1', f.y(0)).attr('x2', f.x(lim)).attr('y2', f.y(lim))
+      .style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5).style('stroke-dasharray', '4 3');
+    const tip = AS.tip(el);
+    const names = { raw: 'Sem ajuste', demo: 'Idade + sexo + coorte', full: '+ ancestralidade' };
+    ['raw', 'demo', 'full'].forEach((m) => {
+      const pts = rows.filter((x) => x.modelo === m).sort((a, b) => a.esperado - b.esperado);
+      f.svg.append('path').datum(pts).attr('d', d3.line().x((p) => f.x(+p.esperado)).y((p) => f.y(+p.observado)))
+        .style('fill', 'none').style('stroke', AS.col[m]).style('stroke-width', 2);
+      f.svg.selectAll(null).data(pts.filter((p) => +p.esperado > 2)).enter().append('circle')
+        .attr('cx', (p) => f.x(+p.esperado)).attr('cy', (p) => f.y(+p.observado)).attr('r', 3).style('fill', AS.col[m])
+        .on('mousemove', (ev, p) => tip.show(ev, [names[m], `esperado p = ${AS.p(Math.pow(10, -p.esperado))}`, `observado p = ${AS.p(Math.pow(10, -p.observado))}`]))
+        .on('mouseleave', () => tip.hide());
+    });
+  });
+
+  dash.draw('trait-sel', (sel) => {
+    const d = dash.data('traits');
+    const rows = d.status === 'ok' ? d.data : [];
+    sel.replaceChildren(...rows.map((x) => new Option(`${x.caracteristica} (${x.tipo})`, x.caracteristica)));
+    if (rows.length) {
+      if (!AS.trait) { const t = dash.data('top_by_trait'); AS.trait = t.status === 'ok' && t.data[0] ? t.data[0].caracteristica : rows[0].caracteristica; }
+      sel.value = AS.trait;
+    }
+    sel.onchange = () => { AS.trait = sel.value; dash.draw('regional'); };
+  });
+
+  const NOTCH1 = [136494433, 136546048]; // GRCh38, Ensembl ENSG00000148400
+  dash.draw('regional', (el) => {
+    const r = AS.state(el, ['regional', 'scan_info', 'top_by_trait']); if (!r) return;
+    const info = r[1][0];
+    const trait = AS.trait || (r[2][0] && r[2][0].caracteristica);
+    const pts = r[0].filter((v) => v[trait] != null).map((v) => ({ v: v.variante, pos: +v.pos, f: +v.freq_alt, y: +v[trait] }));
+    const t1 = -Math.log10(+info.limiar_por_caracteristica), t2 = -Math.log10(+info.limiar_estudo);
+    const mb = (v) => v / 1e6;
+    const f = AS.frame(el, 300, d3.extent(pts, (p) => mb(p.pos)), [0, Math.max(t2 + 0.5, d3.max(pts, (p) => p.y))],
+      { aria: `−log10(p) por posição na região de NOTCH1 para ${trait}`, xlab: 'posição no cromossomo 9 (Mb, hg38)', ylab: '−log₁₀(p)', xfmt: (v) => AS.loc.format(',.2f')(v) });
+    [[t1, AS.col.thr1], [t2, AS.col.thr2]].forEach(([t, c]) => f.svg.append('line').attr('x1', f.ml).attr('x2', f.W - 10).attr('y1', f.y(t)).attr('y2', f.y(t))
+      .style('stroke', c).style('stroke-width', 1.5).style('stroke-dasharray', '5 4'));
+    f.svg.append('rect').attr('x', f.x(mb(NOTCH1[0]))).attr('width', f.x(mb(NOTCH1[1])) - f.x(mb(NOTCH1[0]))).attr('y', f.y(0) - 6).attr('height', 5).attr('rx', 2).style('fill', AS.col.gene);
+    const tip = AS.tip(el);
+    f.svg.selectAll(null).data(pts).enter().append('circle').attr('cx', (p) => f.x(mb(p.pos))).attr('cy', (p) => f.y(p.y)).attr('r', 3.2)
+      .style('fill', (p) => (p.y >= t1 ? AS.col.thr2 : AS.col.pt)).style('fill-opacity', 0.8)
+      .on('mousemove', (ev, p) => tip.show(ev, [p.v, `chr9:${AS.int(p.pos)} · freq. ALT ${AS.f3(p.f)}`, `p = ${AS.p(Math.pow(10, -p.y))}`])).on('mouseleave', () => tip.hide());
+  });
+
+  dash.draw('tab-top', (el) => {
+    const d = dash.data('top_by_trait'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const tipo = { continuous: 'contínua', binary: 'binária' };
+    fill(el, d.data, [[(x) => x.caracteristica], [(x) => tipo[x.tipo] || x.tipo, 'l'], [(x) => AS.int(+x.n)], [(x) => (x.casos == null ? '' : AS.int(+x.casos))],
+      [(x) => x.variante, 'l'], [(x) => AS.int(+x.pos)], [(x) => AS.f3(+x.freq_alt)], [(x) => (x.tipo === 'binary' ? 'OR ' : 'β ') + AS.f2(+x.efeito)],
+      [(x) => AS.p(+x.p)], [(x) => AS.p(+x.p_bonf_caract)], [(x) => AS.f2(+x.q_bh)]], null, (x) => +x.p_bonf_caract < 0.05);
+  });
+
+  dash.draw('conf', (el) => {
+    const r = AS.state(el, ['confounding']); if (!r) return;
+    const rows = r[0];
+    const keys = ['p_raw', 'p_demo', 'p_full'], labels = ['Sem ajuste', 'Idade/sexo/coorte', '+ ancestralidade'];
+    const W = Math.max(260, el.clientWidth), H = 300;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Mudança do −log10(p) de cada teste entre os três modelos');
+    const ymax = d3.max(rows, (x) => d3.max(keys, (k) => -Math.log10(+x[k])));
+    const y = d3.scaleLinear().domain([0, ymax]).nice().range([H - 30, 10]);
+    const ml = Math.ceil(AS.tw(svg, y.ticks(5).map(String))) + 22;
+    const x = d3.scalePoint().domain(labels).range([ml + 30, W - 40]);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(${ml},0)`).call(d3.axisLeft(y).ticks(5).tickSize(-(W - ml - 10)));
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - 30})`).call(d3.axisBottom(x).tickSize(0)).call((g) => g.select('.domain').remove());
+    svg.append('text').attr('transform', `translate(10,${(H - 30) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text('−log₁₀(p)');
+    const tip = AS.tip(el);
+    rows.forEach((row, i) => {
+      const pts = keys.map((k, j) => [x(labels[j]), y(-Math.log10(+row[k]))]);
+      const burden = String(row.variante).startsWith('BURDEN');
+      const c = burden ? AS.col.thr2 : 'var(--cds-chart-muted)';
+      svg.append('path').attr('d', d3.line()(pts)).style('fill', 'none').style('stroke', c).style('stroke-width', burden ? 2.5 : 1.2);
+      pts.forEach((p, j) => svg.append('circle').attr('cx', p[0]).attr('cy', p[1]).attr('r', burden ? 4 : 3).style('fill', c)
+        .on('mousemove', (ev) => tip.show(ev, [`${row.caracteristica} · ${row.variante}`, `${labels[j]}: p = ${AS.p(+row[keys[j]])}`])).on('mouseleave', () => tip.hide()));
+    });
+  });
+
+  dash.draw('tab-conf', (el) => {
+    const d = dash.data('confounding'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fill(el, d.data, [[(x) => x.caracteristica], [(x) => x.variante, 'l'], [(x) => AS.p(+x.p_raw)], [(x) => AS.p(+x.p_demo)], [(x) => AS.p(+x.p_full)]],
+      (x) => `${encodeURIComponent(x.caracteristica)},${encodeURIComponent(x.variante)}`);
+  });
+
+  dash.draw('burden', (el) => {
+    const r = AS.state(el, ['burden', 'scan_info']); if (!r) return;
+    const rows = r[0].slice().sort((a, b) => b.mlog10p - a.mlog10p).slice(0, 15);
+    const t1 = -Math.log10(+r[1][0].limiar_por_caracteristica);
+    const W = Math.max(260, el.clientWidth), bh = 14, gap = 6;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', '−log10(p) do teste de burden nas 15 variáveis com menor p');
+    const lw = Math.ceil(AS.tw(svg, rows.map((x) => x.caracteristica))) + 10;
+    const H = rows.length * (bh + gap) + 24;
+    svg.attr('width', W).attr('height', H);
+    const x = d3.scaleLinear().domain([0, Math.max(t1, d3.max(rows, (d) => +d.mlog10p)) * 1.05]).range([lw, W - 50]);
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - 22})`).call(d3.axisBottom(x).ticks(5));
+    const tip = AS.tip(el);
+    rows.forEach((row, i) => {
+      const y = i * (bh + gap);
+      svg.append('text').attr('class', 'lbl').attr('x', lw - 10).attr('y', y + bh / 2).attr('dy', '0.35em').attr('text-anchor', 'end').text(row.caracteristica);
+      svg.append('rect').attr('x', lw).attr('y', y).attr('width', x(+row.mlog10p) - lw).attr('height', bh).attr('rx', 2).style('fill', AS.col.pt)
+        .on('mousemove', (ev) => tip.show(ev, [row.caracteristica, `p = ${AS.p(+row.p)}`, `β = ${AS.f3(+row.beta)} por alelo raro`])).on('mouseleave', () => tip.hide());
+      svg.append('text').attr('x', x(+row.mlog10p) + 6).attr('y', y + bh / 2).attr('dy', '0.35em').text(AS.p(+row.p));
+    });
+    svg.append('line').attr('x1', x(t1)).attr('x2', x(t1)).attr('y1', 0).attr('y2', H - 22).style('stroke', AS.col.thr1).style('stroke-width', 1.5).style('stroke-dasharray', '5 4');
+    svg.append('text').attr('x', x(t1) - 4).attr('y', H - 26).attr('text-anchor', 'end').text('limiar por variável');
+  });
+})();
+</script>
