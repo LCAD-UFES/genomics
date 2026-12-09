@@ -59,8 +59,6 @@ def rows_per_haplotype(dataset_dir: Path, output: str, conditions, strands) -> i
     tracks = json.loads(meta_path.read_text(encoding="utf-8"))["metadata"]
     curie = lambda m: m.get("ontology_curie") or m.get("biosample_curie")  # noqa: E731
     keep = [m for m in tracks if curie(m) in set(conditions) and (strands is None or m.get("strand") in strands)]
-    if not keep:
-        raise SystemExit(f"no {output} track for {conditions} / strand {strands} in {meta_path}")
     return len(keep)
 
 
@@ -148,14 +146,18 @@ def main() -> None:
         strands = STRANDED[output]
         rows = rows_per_haplotype(Path(args.dataset_dir), output, CONDITIONS, strands)
         rows_neg = rows_per_haplotype(Path(args.dataset_dir), output, NEGATIVE_CONTROL, strands)
-        print(f"{output}: {rows} tracks per haplotype ({rows_neg} for the negative control)")
+        if not rows:
+            print(f"{output}: no observed track for the conditions -- skipped")
+            continue
+        print(f"{output}: {rows} tracks per haplotype ({rows_neg or 'no'} for the negative control)")
         for tname, target in TARGETS.items():
             cfg = base_config(args.dataset_dir, output, CONDITIONS, rows, strands)
             cfg["output"] = json.loads(json.dumps(target))
             runs = variants(cfg, CONDITIONS)
-            neg = base_config(args.dataset_dir, output, NEGATIVE_CONTROL, rows_neg, strands)
-            neg["output"] = json.loads(json.dumps(target))
-            runs["negctl"] = neg
+            if rows_neg:  # e.g. melanocyte DNase is only imputed in AlphaGenome 2: no negative control
+                neg = base_config(args.dataset_dir, output, NEGATIVE_CONTROL, rows_neg, strands)
+                neg["output"] = json.loads(json.dumps(target))
+                runs["negctl"] = neg
             for vname, c in runs.items():
                 c["metadata"] = {"note": f"ABraOM/SABE NOTCH1, AlphaGenome 2 {output}, target {tname}, variant {vname}; "
                                          f"written by make_training_configs.py"}
