@@ -112,6 +112,10 @@ class ProcessedGenomicDataset(Dataset):
         self.prediction_target = out.prediction_target
         self.derived_targets = out.derived_targets
         self._derived_target_config = self.derived_targets.get(self.prediction_target)
+        #: residualized target (covariate control, option 2): its labels exist only after the
+        #: split, so they are set later by the pipeline (``target_overrides``, sample -> class)
+        self._residualized_config = out.residualized_targets.get(self.prediction_target)
+        self.target_overrides: Dict[str, str] = {}
         self.dataset_metadata = getattr(self.base_dataset, "dataset_metadata", {}) or {}
         if not self.dataset_metadata and hasattr(self.base_dataset, "dataset"):
             self.dataset_metadata = getattr(self.base_dataset.dataset, "dataset_metadata", {}) or {}
@@ -587,6 +591,14 @@ class ProcessedGenomicDataset(Dataset):
         return True
 
     def _get_target_value(self, output_data: Dict) -> Optional[str]:
+        if self._residualized_config is not None:
+            # validity only: a sample counts when it has the trait and every covariate; its
+            # class comes from target_overrides once the training-only fit is done
+            from genomics.core.covariates import RESIDUAL_CLASSES, residualizable
+
+            rc = self._residualized_config
+            ok = residualizable(output_data, rc.source_field, rc.covariates, rc.transform)
+            return RESIDUAL_CLASSES[0] if ok else None
         value = target_value(output_data, self.prediction_target, self.derived_targets)
         if value is None and self.prediction_target not in {"frog_likelihood", *self.derived_targets.keys()} and self.prediction_target not in output_data:
             raise ValueError(f"prediction_target inválido: {self.prediction_target}")
@@ -1396,6 +1408,8 @@ class ProcessedGenomicDataset(Dataset):
             return torch.FloatTensor(output_data.get("frog_likelihood", np.zeros(150)))
 
         target_value = self._get_target_value(output_data)
+        if self._residualized_config is not None:
+            target_value = self.target_overrides.get(str(sample_id)) if sample_id is not None else None
         if self.config.label_permutation.enabled:
             if sample_id is None or sample_id not in self.permuted_targets_by_sample_id:
                 return torch.tensor(-1, dtype=torch.long)

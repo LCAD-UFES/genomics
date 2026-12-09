@@ -286,6 +286,25 @@ class DerivedTargetConfig(BaseModel):
     """Se True, exclui amostras sem mapeamento definido."""
 
 
+class ResidualizedTargetConfig(BaseModel):
+    """Alvo residualizado (controle de covariáveis, opção 2).
+
+    O campo numérico ``source_field`` é regredido (OLS) nas ``covariates`` usando só as amostras
+    de treino; a classe de cada amostra é ``high`` se o resíduo fica acima da mediana dos
+    resíduos de treino, senão ``low``. Validação e teste não entram no ajuste nem no limiar.
+    O modelo então aprende só o que sobra do traço depois de idade, sexo, coorte e ancestralidade.
+    """
+
+    source_field: str
+    """Campo numérico dos metadados da amostra (ex: 'ureia')."""
+
+    covariates: List[str]
+    """Campos usados no ajuste (numéricos entram direto, texto vira indicadores)."""
+
+    transform: Literal["none", "log"] = "none"
+    """Transformação do campo antes do ajuste ('log' exige valores > 0)."""
+
+
 class OutputConfig(BaseModel):
     """Configuração do target de predição."""
 
@@ -297,6 +316,19 @@ class OutputConfig(BaseModel):
 
     derived_targets: Dict[str, DerivedTargetConfig] = Field(default_factory=dict)
     """Targets derivados definidos via mapeamento de campo fonte."""
+
+    residualized_targets: Dict[str, ResidualizedTargetConfig] = Field(default_factory=dict)
+    """Targets residualizados nas covariáveis (classes 'low'/'high'); ver ResidualizedTargetConfig."""
+
+    @model_validator(mode="after")
+    def residualized_target_classes(self) -> "OutputConfig":
+        if self.prediction_target in self.residualized_targets:
+            if self.prediction_target in self.derived_targets:
+                raise ValueError(f"{self.prediction_target!r} é derivado e residualizado ao mesmo tempo")
+            if self.known_classes not in (None, ["low", "high"]):
+                raise ValueError("um target residualizado tem as classes ['low', 'high']")
+            self.known_classes = ["low", "high"]
+        return self
 
 
 class CNNConfig(BaseModel):
@@ -747,6 +779,13 @@ class PipelineConfig(BaseModel):
     mode: Literal["train", "test"] = "train"
     test_dataset: Literal["train", "val", "test"] = "test"
 
+    @model_validator(mode="after")
+    def residualized_target_constraints(self) -> "PipelineConfig":
+        if self.output.prediction_target in self.output.residualized_targets and self.label_permutation.enabled:
+            # the labels only exist after the split; permuting them would need a second pass
+            raise ValueError("label_permutation não é suportado com um target residualizado")
+        return self
+
     class Config:
         # Permite campos extras no YAML sem falhar (ex: chaves legadas)
         extra = "ignore"
@@ -891,6 +930,11 @@ def generate_dataset_name(config: PipelineConfig) -> str:
     }
     if config.output.known_classes is not None:
         view_payload["known_classes"] = config.output.known_classes
+    if config.output.prediction_target in config.output.residualized_targets:
+        # the labels depend on the covariate fit, so the spec is part of the cache key
+        view_payload["residualized_target"] = config.output.residualized_targets[
+            config.output.prediction_target
+        ].model_dump(mode="python")
     if config.output.derived_targets:
         view_payload["derived_targets"] = {
             name: target.model_dump(mode="python")

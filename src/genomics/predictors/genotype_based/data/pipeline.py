@@ -73,6 +73,7 @@ def _materialize_cache_chunk(
     normalization_params: Dict[str, Any],
     shard_path: str,
     alignment_sample_ids: list[str],
+    target_overrides: Optional[Dict[str, str]] = None,
 ):
     import contextlib
     import io
@@ -92,6 +93,8 @@ def _materialize_cache_chunk(
             normalization_params=normalization_params,
             compute_normalization=False,
         )
+        if target_overrides:  # residualized target: labels fitted in the parent after the split
+            processed_dataset.target_overrides = dict(target_overrides)
         shard_sample_ids = _sample_ids_for_processed_indices(processed_dataset, split_indices)
         if config.dataset_input.tensor_layout == "haplotype_channels":
             processed_dataset.prepare_alignment_cache(alignment_sample_ids, entry_sample_ids=shard_sample_ids)
@@ -695,6 +698,7 @@ def save_processed_dataset(cache_dir: Path, processed_dataset: ProcessedGenomicD
                                 processed_dataset.normalization_params,
                                 str(temp_dir / f"{split_name}_data_shard_{batch_id:05d}.pt"),
                                 alignment_sample_ids,
+                                getattr(processed_dataset, "target_overrides", None) or None,
                             ): (batch_id, batch_indices)
                             for batch_id, batch_indices in enumerate(batches)
                         }
@@ -1076,6 +1080,10 @@ def _make_runtime_processed_datasets(runtime_dataset_dir: Path, cache_dir: Path,
         normalization_params=norm_params,
         compute_normalization=False,
     )
+    resid_path = Path(cache_dir) / RESIDUALIZATION_FILE
+    if resid_path.exists():  # residualized target: the labels fitted when the cache was built
+        with open(resid_path, encoding="utf-8") as handle:
+            processed_ds.target_overrides = dict(json.load(handle).get("labels", {}))
 
     split_index = _load_split_index(cache_dir)
     sample_to_processed_idx = {}
@@ -1166,6 +1174,9 @@ def prepare_data(config: PipelineConfig, experiment_dir: Path):
         norm_dst = experiment_dir / "models" / "normalization_params.json"
         if norm_src.exists() and not norm_dst.exists():
             shutil.copyfile(norm_src, norm_dst)
+        resid_src = cache_path / RESIDUALIZATION_FILE
+        if resid_src.exists() and not (experiment_dir / RESIDUALIZATION_FILE).exists():
+            shutil.copyfile(resid_src, experiment_dir / RESIDUALIZATION_FILE)
         save_cache_report(cache_path, console)
         return full_ds, train_l, val_l, test_l
 
@@ -1214,6 +1225,13 @@ def prepare_data(config: PipelineConfig, experiment_dir: Path):
         norm_params = temp_ds.normalization_params
 
     processed_ds = ProcessedGenomicDataset(base_dataset, config, normalization_params=norm_params, compute_normalization=False)
+    residualization = _apply_residualized_target(
+        config, processed_ds, base_dataset,
+        train_base=[bi for gi in train_g for bi in sample_groups[gi]],
+        valid_base=valid_base_indices,
+    )
+    if residualization is not None:
+        _write_residualization(residualization, experiment_dir)
     if config.dataset_input.tensor_layout == "haplotype_channels":
         alignment_idx = _alignment_indices_from_splits(config, train_idx, val_idx, test_idx)
         alignment_sample_ids = _sample_ids_for_processed_indices(processed_ds, alignment_idx)
@@ -1234,8 +1252,48 @@ def prepare_data(config: PipelineConfig, experiment_dir: Path):
         config.dataset_input.gene_window_metadata = cache_meta["gene_window_metadata"]
 
     shutil.copyfile(cache_path / "normalization_params.json", norm_path)
+    if residualization is not None:
+        _write_residualization(residualization, cache_path)
     save_cache_report(cache_path, console)
     return full_ds, train_l, val_l, test_l
+
+
+RESIDUALIZATION_FILE = "residualized_target.json"
+
+
+def _apply_residualized_target(config, processed_ds, base_dataset, train_base, valid_base):
+    """Option 2 of the covariate controls: fit the residualization on the training samples only
+    and give every valid sample its class (``processed_ds.target_overrides``).
+
+    Returns the fit (coefficients, threshold, per-sample residuals and labels) or ``None`` when
+    the target is not residualized.
+    """
+    from genomics.core.covariates import residualize
+
+    spec = config.output.residualized_targets.get(config.output.prediction_target)
+    if spec is None:
+        return None
+    records = (getattr(base_dataset, "dataset_metadata", {}) or {}).get("individuals_pedigree", {})
+    sid = processed_ds._sample_id_for_base_index
+    train_ids = [s for s in (sid(bi) for bi in train_base) if s]
+    all_ids = [s for s in (sid(bi) for bi in valid_base) if s]
+    fit = residualize(records, spec.source_field, spec.covariates, train_ids, all_ids, spec.transform)
+    processed_ds.target_overrides = dict(fit["labels"])
+    missing = len(all_ids) - len(fit["labels"])
+    console.print(
+        f"[cyan]Target residualizado '{config.output.prediction_target}': {spec.source_field} ~ "
+        f"{' + '.join(spec.covariates)} (OLS em {fit['n_train']} amostras de treino, R²={fit['r2_train']:.3f}); "
+        f"limiar = mediana dos resíduos de treino ({fit['threshold']:.4g})"
+        + (f"; {missing} amostras sem classe" if missing else "") + "[/cyan]"
+    )
+    return {"prediction_target": config.output.prediction_target, "spec": spec.model_dump(mode="python"),
+            "train_samples": train_ids, **fit}
+
+
+def _write_residualization(fit, directory: Path) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    with open(Path(directory) / RESIDUALIZATION_FILE, "w", encoding="utf-8") as handle:
+        json.dump(fit, handle, indent=2)
 
 
 def prepare_cache_only(config: PipelineConfig, experiment_dir: Path) -> Path:

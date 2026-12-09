@@ -178,6 +178,15 @@ output:
   #     exclude_unmapped: true
   derived_targets: {}
 
+  # Optional residualized targets (covariate control): a numeric metadata field is regressed
+  # (OLS) on the covariates using the training samples only, and the class is "high" when the
+  # residual is above the training median, else "low". Set prediction_target to the name.
+  #   ureia_resid:
+  #     source_field: "ureia"
+  #     covariates: ["age", "sex", "cohort", "anc_afr", "anc_nam", "anc_eas"]
+  #     transform: "none"        # or "log" (values > 0)
+  residualized_targets: {}
+
 model:
   # Model family: NN, CNN, CNN2, SVM, RF, or XGBOOST.
   type: "CNN2"

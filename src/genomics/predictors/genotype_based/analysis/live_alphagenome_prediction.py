@@ -125,8 +125,9 @@ class LiveAlphaGenomePredictor:
         track_output = getattr(output, attr_name)
         values = np.asarray(track_output.values)
         meta = track_output.metadata
-        if "ontology_curie" not in meta.columns and "biosample_curie" in meta.columns:
-            meta = meta.assign(ontology_curie=meta["biosample_curie"])
+        columns = getattr(meta, "columns", None)
+        if columns is not None and "ontology_curie" not in columns and "biosample_curie" in columns:
+            meta = meta.assign(ontology_curie=meta["biosample_curie"])  # v2 names the column biosample_curie
         metadata_records = meta[["ontology_curie", "strand"]].to_dict("records")
 
         if values_path is not None and meta_path is not None:

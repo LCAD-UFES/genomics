@@ -66,6 +66,22 @@ class Tester:
         self.wandb_run = wandb_run
         self.description = description
         self.is_classification = config.output.prediction_target != "frog_likelihood"
+        #: one row per evaluated sample (classification only): sample id, true class and the
+        #: model's probability for every class -- what the covariate baseline needs
+        self.per_sample: List[Dict[str, Any]] = []
+
+    def _sample_id(self, dataset_index: int) -> Optional[str]:
+        dataset = self.loader.dataset
+        while not hasattr(dataset, "get_sample_id") and hasattr(dataset, "dataset"):
+            if hasattr(dataset, "indices"):  # torch Subset
+                dataset_index = int(dataset.indices[dataset_index])
+            dataset = dataset.dataset
+        if not hasattr(dataset, "get_sample_id"):
+            return None
+        try:
+            return str(dataset.get_sample_id(int(dataset_index)))
+        except Exception:  # noqa: BLE001 - a missing id must not break evaluation
+            return None
 
     def test(self) -> Dict[str, Any]:
         """
@@ -79,11 +95,13 @@ class Tester:
         self.model.eval()
         all_preds: List[int] = []
         all_targets: List[int] = []
+        self.per_sample = []
 
         with torch.no_grad():
             for batch in self.loader:
+                batch_idx = None
                 if len(batch) == 3:
-                    features, targets, _idx = batch
+                    features, targets, batch_idx = batch
                 else:
                     features, targets = batch
                 features = features.to(self.device, non_blocking=True)
@@ -96,6 +114,17 @@ class Tester:
                     valid = targets >= 0
                     all_preds.extend(preds[valid].cpu().tolist())
                     all_targets.extend(targets[valid].cpu().tolist())
+                    if batch_idx is not None:
+                        rows_probs = probs.cpu().numpy()
+                        rows_targets = targets.cpu().tolist()
+                        for row, ds_idx in enumerate(batch_idx.tolist() if hasattr(batch_idx, "tolist") else batch_idx):
+                            if rows_targets[row] < 0:
+                                continue
+                            self.per_sample.append({
+                                "sample_id": self._sample_id(int(ds_idx)),
+                                "target": int(rows_targets[row]),
+                                "probs": [float(x) for x in rows_probs[row]],
+                            })
                 else:
                     all_preds.extend(outputs.cpu().tolist())
                     all_targets.extend(targets.cpu().tolist())
@@ -146,6 +175,20 @@ class Tester:
             return {"mse": mse, "mae": mae, "num_samples": len(all_targets)}
 
 
+def save_sample_predictions(rows: List[Dict[str, Any]], full_dataset: Any, path: Path) -> None:
+    """``<split>_predictions.csv``: sample_id, true class, predicted class and one ``prob_<class>``
+    column per class, in the model's class order."""
+    import csv
+
+    names = [str(full_dataset.idx_to_target[i]) for i in range(full_dataset.get_num_classes())]
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["sample_id", "target", "predicted", *[f"prob_{n}" for n in names]])
+        for row in rows:
+            probs = row["probs"]
+            writer.writerow([row["sample_id"], names[row["target"]], names[int(np.argmax(probs))], *probs])
+
+
 def run_test_and_save(
     model: nn.Module,
     loader: DataLoader,
@@ -174,6 +217,8 @@ def run_test_and_save(
     if results:
         out_path = experiment_dir / f"{split_name}_results.json"
         save_results_json(results, out_path, console)
+        if tester.per_sample:
+            save_sample_predictions(tester.per_sample, full_dataset, experiment_dir / f"{split_name}_predictions.csv")
         if config.output.prediction_target != "frog_likelihood":
             save_classification_plots(results, experiment_dir / "plots", split_name, console)
 

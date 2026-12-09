@@ -893,6 +893,54 @@ genomics genotype stability configs/predictors/genotype_based/icann/genes_1000_a
 genomics genotype test configs/predictors/genotype_based/icann/genes_1000_all_rf.yaml
 ```
 
+## Covariate Controls
+
+A model of AlphaGenome tracks can reach a good score through a shortcut: the tracks carry the
+sample's ancestry, and ancestry (or age, sex, cohort) may predict the target on its own. Two
+controls measure and remove that shortcut. Covariates are fields of each sample's metadata
+(`individuals_pedigree`): numeric fields enter as they are, text fields as indicators.
+
+**Covariate-only baseline and genetic increment.** Evaluation writes `<split>_predictions.csv`
+(sample id, true and predicted class, one `prob_<class>` column per class) next to
+`<split>_results.json`. With the processed cache's `split_index.json` they feed
+
+```bash
+python -m genomics.predictors.genotype_based.analysis.covariate_baseline \
+    --dataset-dir DATA --split-index CACHE/split_index.json --target TARGET \
+    --covariates age,sex,cohort,anc_afr,anc_nam,anc_eas \
+    --val-predictions RUN/val_predictions.csv --test-predictions RUN/test_predictions.csv \
+    --output RUN/covariate_baseline.json
+```
+
+A logistic regression on the covariates is fitted on the training samples; on the validation
+samples (which the network never trained on) the covariates' linear predictor is recalibrated
+alone and together with the network's log-probabilities. Both are scored on the test samples
+(AUC, log loss, accuracy) next to the network alone, and the increment comes with a paired
+bootstrap interval and a permutation p-value (the genetic score shuffled among test samples).
+Without predictions it reports the covariate baseline alone. For a residualized target pass
+`--labels RUN/residualized_target.json` instead of `--target`.
+
+**Residualized targets.** `output.residualized_targets` declares a class target built from a
+numeric field after removing what the covariates explain:
+
+```yaml
+output:
+  prediction_target: ureia_resid
+  residualized_targets:
+    ureia_resid:
+      source_field: ureia
+      covariates: [age, sex, cohort, anc_afr, anc_nam, anc_eas]
+      transform: none   # or log
+```
+
+A sample is valid when it has the field and every covariate. After the family-aware split, an
+OLS fit on the training samples only gives each sample its residual, and the class is `high`
+above the median of the training residuals, `low` otherwise -- validation and test values enter
+neither the fit nor the threshold. The fit (coefficients, threshold, R², per-sample residuals
+and labels) is written to `residualized_target.json` in the processed cache and the run
+directory, and the specification is part of the cache key. Label permutation is not supported
+with a residualized target.
+
 ## Useful Subcommands
 
 | Command | Purpose |
