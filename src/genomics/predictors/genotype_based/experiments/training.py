@@ -79,8 +79,11 @@ class Trainer(EpochTrainer):
         device: torch.device,
         experiment_dir: Path,
         wandb_run: Optional[Any] = None,
+        covariate_batcher: Optional[Any] = None,
     ):
         self.model = model
+        #: covariate controls (options 3 and 5): per-batch covariates for the wrapped model
+        self.covariate_batcher = covariate_batcher
         self.train_loader = train_loader
         self.val_loader = val_loader
         self.config = config
@@ -141,6 +144,7 @@ class Trainer(EpochTrainer):
     def _run_epoch(self, loader: DataLoader, train: bool) -> Dict[str, float]:
         self.model.train(train)
         total_loss = total_correct = total_samples = 0
+        adversary_loss_sum = adversary_batches = 0.0
         phase = "train" if train else "val"
         data_wait_s = 0.0
         compute_s = 0.0
@@ -170,14 +174,20 @@ class Trainer(EpochTrainer):
                 for batch in loader:
                     data_wait_s += time.perf_counter() - data_t0
                     compute_t0 = time.perf_counter()
+                    batch_idx = None
                     if len(batch) == 3:
-                        features, targets, _idx = batch
+                        features, targets, batch_idx = batch
                     else:
                         features, targets = batch
                     features = move_to_device(features, self.device)
                     targets = move_to_device(targets, self.device)
 
-                    outputs = self.model(features)
+                    if self.covariate_batcher is not None:
+                        if batch_idx is None:
+                            raise RuntimeError("covariate controls need the sample index in each batch (cached datasets)")
+                        outputs = self.model(features, **self.covariate_batcher.kwargs(loader, batch_idx, self.device))
+                    else:
+                        outputs = self.model(features)
 
                     if self.is_classification:
                         valid = targets >= 0
@@ -197,9 +207,16 @@ class Trainer(EpochTrainer):
                         loss_weight = features.size(0)
                         total_samples += loss_weight
 
+                    adversary_loss = getattr(self.model, "last_adversary_loss", None)
+                    if adversary_loss is not None:
+                        adversary_loss_sum += float(adversary_loss.item())
+                        adversary_batches += 1
+
                     if train:
                         self.optimizer.zero_grad(set_to_none=True)
-                        loss.backward()
+                        # the adversary learns to predict the covariates; the gradient-reversal
+                        # layer sends the opposite gradient into the embedding
+                        (loss + adversary_loss if adversary_loss is not None else loss).backward()
                         self.optimizer.step()
 
                     total_loss += loss.item() * loss_weight
@@ -230,7 +247,7 @@ class Trainer(EpochTrainer):
                 f"torch_load={ds_stats.get('shard_load_calls', 0)} "
                 f"load_s={ds_stats.get('shard_load_s', 0.0):.2f}"
             )
-        return {
+        metrics = {
             "loss": avg_loss,
             "accuracy": accuracy,
             "samples": total_samples,
@@ -238,6 +255,12 @@ class Trainer(EpochTrainer):
             "compute_s": compute_s,
             "data_fraction": data_fraction,
         }
+        if adversary_batches:
+            # mean squared error of the adversary on standardized covariates: ~1 means the
+            # embedding carries no more of them than the training mean does
+            metrics["adversary_mse"] = adversary_loss_sum / adversary_batches
+            console.print(f"[cyan][{phase}] adversary MSE (standardized covariates) = {metrics['adversary_mse']:.4f}[/cyan]")
+        return metrics
 
     def _resolve_checkpoint_path(self, checkpoint: str) -> Path:
         return resolve_checkpoint_path(self.models_dir, checkpoint)

@@ -57,8 +57,10 @@ class Tester:
         device: torch.device,
         wandb_run: Optional[Any] = None,
         description: str = "Test",
+        covariate_batcher: Optional[Any] = None,
     ):
         self.model = model
+        self.covariate_batcher = covariate_batcher
         self.loader = loader
         self.full_dataset = full_dataset
         self.config = config
@@ -71,10 +73,10 @@ class Tester:
         self.per_sample: List[Dict[str, Any]] = []
 
     def _sample_id(self, dataset_index: int) -> Optional[str]:
+        # the index a batch carries is the innermost dataset's own (CachedProcessedDataset
+        # returns it with the item), so a Subset around it must not remap it
         dataset = self.loader.dataset
         while not hasattr(dataset, "get_sample_id") and hasattr(dataset, "dataset"):
-            if hasattr(dataset, "indices"):  # torch Subset
-                dataset_index = int(dataset.indices[dataset_index])
             dataset = dataset.dataset
         if not hasattr(dataset, "get_sample_id"):
             return None
@@ -106,7 +108,14 @@ class Tester:
                     features, targets = batch
                 features = features.to(self.device, non_blocking=True)
                 targets = targets.to(self.device, non_blocking=True)
-                outputs = self.model(features)
+                if self.covariate_batcher is not None:
+                    if batch_idx is None:
+                        raise RuntimeError("covariate controls need the sample index in each batch (cached datasets)")
+                    kwargs = self.covariate_batcher.kwargs(self.loader, batch_idx, self.device)
+                    kwargs.pop("adversary_targets", None)
+                    outputs = self.model(features, **kwargs)
+                else:
+                    outputs = self.model(features)
 
                 if self.is_classification:
                     probs = torch.softmax(outputs, dim=1)
@@ -198,6 +207,7 @@ def run_test_and_save(
     split_name: str,
     experiment_dir: Path,
     wandb_run: Optional[Any] = None,
+    covariate_batcher: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Avalia o modelo e salva resultados JSON em ``experiment_dir``.
@@ -211,7 +221,8 @@ def run_test_and_save(
     -------
     Dict com os resultados da avaliação.
     """
-    tester = Tester(model, loader, full_dataset, config, device, wandb_run, description=split_name)
+    tester = Tester(model, loader, full_dataset, config, device, wandb_run, description=split_name,
+                    covariate_batcher=covariate_batcher)
     results = tester.test()
 
     if results:

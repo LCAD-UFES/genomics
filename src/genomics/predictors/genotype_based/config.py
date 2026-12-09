@@ -439,6 +439,31 @@ class SklearnConfig(BaseModel):
         return v
 
 
+class CovariateControlsConfig(BaseModel):
+    """Covariáveis dentro da rede (opções 3 e 5); ver models/covariate_controls.py.
+
+    Covariáveis são campos dos metadados da amostra, padronizados com média e desvio do treino.
+    Só valem para os modelos PyTorch (NN, CNN, CNN2).
+    """
+
+    input_covariates: List[str] = Field(default_factory=list)
+    """Opção 3: termo linear destas covariáveis somado aos logits (ajuste dentro da rede)."""
+
+    adversarial_covariates: List[str] = Field(default_factory=list)
+    """Opção 5: um adversário tenta prever estas covariáveis (ex: frações de ancestralidade) a
+    partir do embedding, através de uma camada de inversão de gradiente."""
+
+    adversarial_weight: float = 1.0
+    """Peso do gradiente invertido que chega ao embedding (lambda do gradient reversal)."""
+
+    adversary_hidden: int = 64
+    """Neurônios da camada oculta do adversário."""
+
+    @property
+    def enabled(self) -> bool:
+        return bool(self.input_covariates or self.adversarial_covariates)
+
+
 class ModelConfig(BaseModel):
     """Configuração completa do modelo."""
 
@@ -462,6 +487,9 @@ class ModelConfig(BaseModel):
 
     sklearn: SklearnConfig = Field(default_factory=SklearnConfig)
     """Hiperparâmetros dos baselines sklearn."""
+
+    covariate_controls: CovariateControlsConfig = Field(default_factory=CovariateControlsConfig)
+    """Covariáveis como entrada e/ou adversário com gradient reversal (só NN/CNN/CNN2)."""
 
     @field_validator("dropout_rate")
     @classmethod
@@ -524,6 +552,10 @@ class DataSplitConfig(BaseModel):
     family_split_mode: Literal["family_aware", "ignore"] = "family_aware"
     balancing_strategy: Literal["stratified", "shuffle"] = "stratified"
     strict_determinism: bool = True
+    stratify_fields: List[str] = Field(default_factory=list)
+    """Campos dos metadados (ex: ['cohort', 'anc_afr']) cujos estratos são repartidos nas mesmas
+    proporções entre treino, validação e teste (campos numéricos em tercis). Vazio: sorteio simples
+    dos grupos familiares."""
 
     @model_validator(mode="after")
     def splits_must_sum_to_one(self) -> "DataSplitConfig":
@@ -781,6 +813,10 @@ class PipelineConfig(BaseModel):
 
     @model_validator(mode="after")
     def residualized_target_constraints(self) -> "PipelineConfig":
+        if self.model.covariate_controls.enabled and self.model.type.upper() not in ("NN", "CNN", "CNN2"):
+            raise ValueError("model.covariate_controls só vale para os modelos PyTorch (NN, CNN, CNN2)")
+        if self.model.covariate_controls.enabled and self.output.prediction_target == "frog_likelihood":
+            raise ValueError("model.covariate_controls exige um target de classificação")
         if self.output.prediction_target in self.output.residualized_targets and self.label_permutation.enabled:
             # the labels only exist after the split; permuting them would need a second pass
             raise ValueError("label_permutation não é suportado com um target residualizado")
@@ -928,6 +964,8 @@ def generate_dataset_name(config: PipelineConfig) -> str:
         "balancing_strategy": config.data_split.balancing_strategy,
         "family_split_mode": config.data_split.family_split_mode,
     }
+    if config.data_split.stratify_fields:
+        view_payload["stratify_fields"] = list(config.data_split.stratify_fields)
     if config.output.known_classes is not None:
         view_payload["known_classes"] = config.output.known_classes
     if config.output.prediction_target in config.output.residualized_targets:
@@ -1020,6 +1058,11 @@ def generate_experiment_name(config: PipelineConfig) -> str:
     opt = config.training.optimizer
     lp = config.label_permutation
     ablation = ("_yrand" + (f"_within_{lp.stratify_field}" if lp.stratify_field else "")) if lp.enabled else ""
+    cc = m.covariate_controls
+    if cc.input_covariates:
+        ablation += "_covin-" + "-".join(cc.input_covariates)
+    if cc.adversarial_covariates:
+        ablation += f"_adv{cc.adversarial_weight:g}-" + "-".join(cc.adversarial_covariates)
     train_seed = config.training.random_seed
     split_seed = config.data_split.random_seed
     seed_tag = "" if train_seed is None or train_seed == split_seed else f"_tseed{train_seed}"

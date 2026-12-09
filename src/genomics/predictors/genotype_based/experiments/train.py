@@ -102,7 +102,12 @@ def main() -> None:
             )
             return
 
-        model = _build_model(config, full_ds).to(device)
+        from genomics.predictors.genotype_based.models.covariate_controls import build_covariate_controls
+
+        model, covariate_batcher = build_covariate_controls(
+            _build_model(config, full_ds), config, full_ds, train_loader, experiment_dir
+        )
+        model = model.to(device)
         trainer = Trainer(
             model=model,
             train_loader=train_loader,
@@ -111,6 +116,7 @@ def main() -> None:
             device=device,
             experiment_dir=experiment_dir,
             wandb_run=wandb_run,
+            covariate_batcher=covariate_batcher,
         )
         history = trainer.train()
         update_manifest(
@@ -135,7 +141,8 @@ def main() -> None:
                 console.print("[yellow]best_accuracy.pt não encontrado; avaliando pesos finais.[/yellow]")
             console.print(f"[cyan]Executando avaliação final do melhor modelo no split '{split_name}'...[/cyan]")
         output_name = "val_best_accuracy" if not history.get("interrupted") else split_name
-        run_test_and_save(model, selected_loader, full_ds, config, device, output_name, experiment_dir, wandb_run)
+        run_test_and_save(model, selected_loader, full_ds, config, device, output_name, experiment_dir, wandb_run,
+                          covariate_batcher=covariate_batcher)
     finally:
         _restore_terminal()
         if "experiment_dir" in locals():

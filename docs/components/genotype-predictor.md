@@ -941,6 +941,48 @@ and labels) is written to `residualized_target.json` in the processed cache and 
 directory, and the specification is part of the cache key. Label permutation is not supported
 with a residualized target.
 
+**Covariates as model input and gradient reversal.** `model.covariate_controls` wraps the
+PyTorch models (NN, CNN, CNN2) without changing their architecture:
+
+```yaml
+model:
+  covariate_controls:
+    input_covariates: [age, sex, cohort]            # option 3
+    adversarial_covariates: [anc_afr, anc_nam, anc_eas]   # option 5
+    adversarial_weight: 1.0
+    adversary_hidden: 64
+```
+
+`input_covariates` adds a linear term of the standardized covariates to the class logits, the
+network's version of adjusting for them: the genetic part only has to explain what they do not.
+`adversarial_covariates` attaches a small head to the embedding (the input of the base model's
+last linear layer) that predicts those covariates through a gradient-reversal layer (Ganin &
+Lempitsky 2015): the head learns to recover them, the reversed gradient pushes the embedding to
+stop carrying them. Its mean squared error on standardized covariates is added to the training
+loss and printed per epoch as `adversary MSE` (about 1 means the embedding holds no more of them
+than their training mean). Covariates are standardized with the training samples' mean and
+standard deviation; a missing value becomes the mean. `covariate_controls.json` in the run
+directory records fields, levels, mean and standard deviation, and the run name gains
+`_covin-...` / `_adv<weight>-...`. Training and evaluation need the cached datasets (the
+sample index travels with each batch); attribution tools that call the model without
+covariates use the training mean.
+
+**Stratified split and within-strata evaluation.** `data_split.stratify_fields` (e.g.
+`[cohort, anc_afr]`) gives each family group the stratum of its members -- text values as they
+are, numeric fields in tertiles -- and splits every stratum into train/val/test in the configured
+proportions; it is part of the cache key. On the predictions,
+
+```bash
+python -m genomics.predictors.genotype_based.analysis.stratified_evaluation \
+    --dataset-dir DATA --predictions RUN/test_predictions.csv --strata cohort,anc_afr \
+    --output RUN/stratified_evaluation.json
+```
+
+reports the metrics overall and inside each stratum, the stratified AUC (n-weighted mean of the
+within-stratum AUCs) and a permutation test that shuffles labels inside each stratum: its mean
+AUC is what recognising the strata alone yields, and its p-value says whether the model does
+better than that.
+
 ## Useful Subcommands
 
 | Command | Purpose |

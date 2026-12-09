@@ -1205,6 +1205,20 @@ def prepare_data(config: PipelineConfig, experiment_dir: Path):
     train_g = indices[:n_train]
     val_g = indices[n_train:n_train + n_val]
     test_g = indices[n_train + n_val:]
+    if config.data_split.stratify_fields:
+        # option 4: every stratum (cohort, ancestry tertile...) in the same proportions in each split
+        from genomics.predictors.genotype_based.data.splitting import sample_strata, stratified_group_split
+
+        records = (getattr(base_dataset, "dataset_metadata", {}) or {}).get("individuals_pedigree", {})
+        individuals = (getattr(base_dataset, "dataset_metadata", {}) or {}).get("individuals", [])
+        sid_of = lambda bi: individuals[bi] if bi < len(individuals) else str(bi)  # noqa: E731
+        strata = sample_strata(records, [sid_of(bi) for g in sample_groups for bi in g], list(config.data_split.stratify_fields))
+        group_strata = [strata[sid_of(g[0])] for g in sample_groups]
+        train_g, val_g, test_g = stratified_group_split(
+            group_strata, (config.data_split.train_split, config.data_split.val_split), seed
+        )
+        console.print(f"[cyan]Split estratificado por {', '.join(config.data_split.stratify_fields)}: "
+                      f"{len(set(group_strata))} estratos[/cyan]")
 
     def flatten(group_idxs):
         return [proc_idx_by_base[bi] for gi in group_idxs for bi in sample_groups[gi]]

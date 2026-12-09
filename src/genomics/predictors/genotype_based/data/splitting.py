@@ -16,7 +16,7 @@ build_valid_sample_index_map     : Filtra amostras sem target válido
 """
 
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from genomics.core.splitting import build_family_groups
 from genomics.predictors.genotype_based.config import PipelineConfig
@@ -102,3 +102,56 @@ def build_valid_sample_index_map(base_dataset: Any, config: PipelineConfig) -> L
         compute_normalization=False,
     )
     return list(probe_dataset.valid_sample_indices)
+
+
+def sample_strata(records: Dict[str, Dict[str, Any]], sample_ids: List[str], fields: List[str], bins: int = 3) -> Dict[str, str]:
+    """Stratum label per sample from ``fields``: text as is, numbers in ``bins`` quantile bins
+    (cut points over the given samples -- no labels involved). A missing value is its own level."""
+    from genomics.core.covariates import numeric
+
+    parts: Dict[str, List[str]] = {s: [] for s in sample_ids}
+    for field in fields:
+        values = {s: records.get(s, {}).get(field) for s in sample_ids}
+        nums = {s: numeric(v) for s, v in values.items()}
+        present = [v for v in nums.values() if v is not None]
+        numeric_field = present and all(nums[s] is not None for s, v in values.items() if v is not None and str(v).strip() != "")
+        if numeric_field:
+            ordered = sorted(present)
+            cuts = [ordered[min(len(ordered) - 1, (len(ordered) * k) // bins)] for k in range(1, bins)]
+            for s in sample_ids:
+                v = nums[s]
+                parts[s].append(f"{field}=NA" if v is None else f"{field}=q{sum(v >= c for c in cuts) + 1}")
+        else:
+            for s in sample_ids:
+                v = values[s]
+                parts[s].append(f"{field}={'NA' if v is None or str(v).strip() == '' else v}")
+    return {s: "|".join(p) for s, p in parts.items()}
+
+
+def stratified_group_split(
+    group_strata: List[str], fractions: Tuple[float, float], seed: Optional[int]
+) -> Tuple[List[int], List[int], List[int]]:
+    """Train / val / test group indices with every stratum split in the same proportions.
+
+    ``group_strata[i]`` is the stratum of group ``i``; within each stratum (sorted for
+    determinism) groups are shuffled with ``seed`` and cut by ``fractions = (train, val)``.
+    """
+    import random
+
+    rng = random.Random(seed)
+    by_stratum: Dict[str, List[int]] = {}
+    for index, stratum in enumerate(group_strata):
+        by_stratum.setdefault(stratum, []).append(index)
+    train: List[int] = []
+    val: List[int] = []
+    test: List[int] = []
+    for stratum in sorted(by_stratum):
+        members = by_stratum[stratum]
+        if seed is not None and seed != -1:
+            rng.shuffle(members)
+        n_train = int(round(fractions[0] * len(members)))
+        n_val = int(round(fractions[1] * len(members)))
+        train += members[:n_train]
+        val += members[n_train:n_train + n_val]
+        test += members[n_train + n_val:]
+    return train, val, test

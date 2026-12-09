@@ -92,14 +92,18 @@ def main() -> None:
         raise FileNotFoundError(f"Checkpoint nao encontrado: {checkpoint_path}")
 
     loader = _select_loader(config, args.split, train_loader, val_loader, test_loader)
-    model = _build_model(config, full_ds).to(device)
+    from genomics.predictors.genotype_based.models.covariate_controls import build_covariate_controls
+
+    model, covariate_batcher = build_covariate_controls(_build_model(config, full_ds), config, full_ds, train_loader)
+    model = model.to(device)
     checkpoint = torch.load(checkpoint_path, map_location=device)
     state_dict = checkpoint.get("model_state_dict", checkpoint)
     model.load_state_dict(state_dict)
 
     checkpoint_stem = checkpoint_path.stem
     output_name = args.output_name or f"{args.split}_{checkpoint_stem}"
-    run_test_and_save(model, loader, full_ds, config, device, output_name, experiment_dir, wandb_run=None)
+    run_test_and_save(model, loader, full_ds, config, device, output_name, experiment_dir, wandb_run=None,
+                      covariate_batcher=covariate_batcher)
 
 
 if __name__ == "__main__":

@@ -229,6 +229,16 @@ model:
     # Fully connected head width after convolutional feature extraction.
     fc_hidden_size: 256
 
+  # Covariate controls inside the network (PyTorch models only). input_covariates adds a linear
+  # term of these metadata fields to the logits; adversarial_covariates trains a head that
+  # predicts them from the embedding through gradient reversal, pushing them out of it.
+  # Fields are standardized with the training samples' mean and standard deviation.
+  covariate_controls:
+    input_covariates: []            # e.g. ["age", "sex", "cohort"]
+    adversarial_covariates: []      # e.g. ["anc_afr", "anc_nam", "anc_eas"]
+    adversarial_weight: 1.0
+    adversary_hidden: 64
+
   sklearn:
     # Number of PCA components for sklearn baselines. null disables PCA.
     pca_components: null
@@ -320,6 +330,9 @@ data_split:
   balancing_strategy: "stratified"
   # Prefer deterministic algorithms where supported.
   strict_determinism: true
+  # Metadata fields whose strata (text values; numeric fields in tertiles) are split in the
+  # same proportions into train/val/test, e.g. ["cohort", "anc_afr"]. Empty: plain shuffle.
+  stratify_fields: []
 
 wandb:
   # Enable Weights & Biases logging.

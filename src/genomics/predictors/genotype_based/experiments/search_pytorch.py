@@ -182,7 +182,12 @@ def _train_candidate(
 
     wandb_run = init_wandb_if_enabled(candidate_config.wandb, candidate_config, experiment_dir, config_path, console)
     try:
-        model = _build_model(candidate_config, full_ds).to(device)
+        from genomics.predictors.genotype_based.models.covariate_controls import build_covariate_controls
+
+        model, covariate_batcher = build_covariate_controls(
+            _build_model(candidate_config, full_ds), candidate_config, full_ds, train_loader, experiment_dir
+        )
+        model = model.to(device)
         parameter_count = model.count_parameters() if hasattr(model, "count_parameters") else sum(p.numel() for p in model.parameters() if p.requires_grad)
         trainer = Trainer(
             model=model,
@@ -192,6 +197,7 @@ def _train_candidate(
             device=device,
             experiment_dir=experiment_dir,
             wandb_run=wandb_run,
+            covariate_batcher=covariate_batcher,
         )
         history = trainer.train()
         update_manifest(
@@ -206,7 +212,8 @@ def _train_candidate(
 
         checkpoint_name = base_config.hyperparameter_search.pytorch.copy_best_checkpoint
         checkpoint_path = _load_best_checkpoint(model, experiment_dir, checkpoint_name, device)
-        results = run_test_and_save(model, val_loader, full_ds, candidate_config, device, "val_best_accuracy", experiment_dir, wandb_run)
+        results = run_test_and_save(model, val_loader, full_ds, candidate_config, device, "val_best_accuracy", experiment_dir, wandb_run,
+                                    covariate_batcher=covariate_batcher)
     finally:
         finish_wandb(wandb_run)
 
