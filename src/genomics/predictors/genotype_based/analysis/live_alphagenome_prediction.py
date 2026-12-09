@@ -9,8 +9,11 @@ interactive viewer (neither of which the notebook needed together).
 Deliberately does **not** reuse ``genomics.workflows.alphagenome.neural_module.AlphaGenomeAnalyzer``:
 despite its ``predict_sequence`` method name, that class ignores the sequence argument's content
 and calls ``predict_interval`` on a synthetic interval built from the sequence's length -- it
-cannot actually score an edited sequence. This module talks to
-``alphagenome.models.dna_client`` directly, exactly as the notebook does.
+cannot actually score an edited sequence. This module talks to the AlphaGenome ``DnaClient``
+directly, exactly as the notebook does, through
+``genomics.workflows.alphagenome.api.load_client_module`` so either generation works: v1 by
+default, v2 with ``api_version="2"`` or ``ALPHAGENOME_API_VERSION=2`` (one call per condition,
+merged; v2's ``biosample_curie`` is reported as ``ontology_curie``).
 """
 from __future__ import annotations
 
@@ -46,7 +49,10 @@ def reorder_to_canonical(
     dicts (as returned by :func:`LiveAlphaGenomePredictor.predict_sequence`) instead of requiring
     a pandas DataFrame.
     """
-    lookup = {(rec["ontology_curie"], rec["strand"]): i for i, rec in enumerate(metadata_records)}
+    lookup = {}
+    for i, rec in enumerate(metadata_records):
+        # first track wins: a v2 condition can answer several tracks per (curie, strand)
+        lookup.setdefault((rec.get("ontology_curie") or rec.get("biosample_curie"), rec["strand"]), i)
     try:
         col_idx = [lookup[key] for key in canonical_order]
     except KeyError as exc:
@@ -58,12 +64,15 @@ class LiveAlphaGenomePredictor:
     """Fetches (and disk-caches) AlphaGenome predictions for an explicit DNA sequence, generalizing
     the notebook's RNA-seq-only ``predict_modified_sequence`` to any requested output type."""
 
-    def __init__(self, api_key: Optional[str] = None, organism: Optional[Any] = None, cache_dir: Optional[Path] = None):
-        from alphagenome.models import dna_client
+    def __init__(self, api_key: Optional[str] = None, organism: Optional[Any] = None, cache_dir: Optional[Path] = None,
+                 api_version: Optional[str] = None):
+        from genomics.workflows.alphagenome.api import load_client_module, normalize_api_version
 
+        self.api_version = normalize_api_version(api_version)
+        dna_client = load_client_module(self.api_version)
         self._dna_client_module = dna_client
         # Hosted API, or the self-hosted server named by ALPHAGENOME_ADDRESS.
-        self.client = create_dna_client(api_key=api_key)
+        self.client = create_dna_client(api_key=api_key, api_version=self.api_version)
         self.organism = organism if organism is not None else dna_client.Organism.HOMO_SAPIENS
         self.cache_dir = Path(cache_dir) if cache_dir is not None else None
         if self.cache_dir is not None:
@@ -72,6 +81,8 @@ class LiveAlphaGenomePredictor:
     def _cache_paths(self, cache_key: str) -> Tuple[Optional[Path], Optional[Path]]:
         if self.cache_dir is None:
             return None, None
+        if self.api_version != "1":  # v1 keys keep their old names, so existing caches stay valid
+            cache_key = f"{cache_key}.v{self.api_version}"
         values_path = self.cache_dir / f"{cache_key}.npz"
         meta_path = self.cache_dir / f"{cache_key}_meta.json"
         return values_path, meta_path
@@ -103,16 +114,20 @@ class LiveAlphaGenomePredictor:
             raise ValueError(f"output_type nao suportado: {output_type!r}")
         attr_name = _OUTPUT_ATTR_BY_NAME[output_type_upper]
 
-        output = self.client.predict_sequence(
-            sequence,
-            organism=self.organism,
-            requested_outputs=[getattr(self._dna_client_module.OutputType, output_type_upper)],
-            ontology_terms=ontology_terms,
-            interval=interval,
+        from genomics.workflows.alphagenome.api import predict_by_plan
+
+        requested = [getattr(self._dna_client_module.OutputType, output_type_upper)]
+        output = predict_by_plan(
+            lambda **selection: self.client.predict_sequence(
+                sequence, organism=self.organism, requested_outputs=requested, interval=interval, **selection),
+            self.api_version, ontology_terms, [attr_name], client=self.client,
         )
         track_output = getattr(output, attr_name)
         values = np.asarray(track_output.values)
-        metadata_records = track_output.metadata[["ontology_curie", "strand"]].to_dict("records")
+        meta = track_output.metadata
+        if "ontology_curie" not in meta.columns and "biosample_curie" in meta.columns:
+            meta = meta.assign(ontology_curie=meta["biosample_curie"])
+        metadata_records = meta[["ontology_curie", "strand"]].to_dict("records")
 
         if values_path is not None and meta_path is not None:
             tmp_values_path = values_path.with_name(values_path.name + ".tmp.npz")

@@ -219,6 +219,7 @@ genomics alphagenome predict-dataset /data/my_cohort --outputs RNA_SEQ,CAGE --on
 genomics alphagenome predict-dataset /data/my_cohort --api-version 2 --outputs RNA_SEQ \
     --ontology CL:1000458,CL:0000346,CL:2000092 --track-filter observed --track-order v1_compatible --expect-tracks 6
 genomics alphagenome catalog --output catalog.json --csv tracks.csv                         # every track / tissue
+genomics alphagenome catalog --api-version 2 --output catalog_v2.json                       # AlphaGenome 2 observed tracks
 ```
 
 `vcf-import` builds the canonical layout (reference windows, per-sample window VCFs, H1/H2 consensus FASTAs, `dataset_metadata.json`) from any phased, bgzipped VCF (or a `{chrom}` pattern) and a reference FASTA, without assuming 1000 Genomes metadata. `vcf` and `reference_fasta` may be URLs (`https://`, `ftp://`, `s3://`, `gs://`): only each window's region is fetched through the remote `.tbi`/`.csi`/`.fai` index, which is cached in `~/.cache/genomics/remote_index`; `vcf_overrides` (`{chrom: file}`) covers chromosomes whose file does not follow the `{chrom}` pattern (e.g. `...chrX...v2.vcf.gz`). The spec (JSON or YAML) takes `name`, `output_dir`, `vcf`, `reference_fasta`, `window_size` (an AlphaGenome length: 16384, 131072, 524288 or 1048576), `genes` (symbols or Ensembl ids, resolved with `gtf`, default the 1000 Genomes dataset's `gtf_cache.feather`) and/or `regions` (`{name, chrom, start, end}`), optional `samples`, and sample metadata as `metadata_file` (CSV/TSV/JSON/PLINK `.fam`; `id_column`, `family_column`, `sex_column` optional, the id column is detected otherwise) or inline `metadata` (`{sample: {field: value}}`). Every metadata column becomes a sample field (facet, group, training target). Windows are centred like `build-window`, and the outputs are byte-identical to the 1000 Genomes builder's for the same sample and window. A spec with `"extend": true` adds windows to an existing dataset (an import or the 1000 Genomes dataset) and changes only its window lists. `predict-dataset` writes `predictions_<H>/<output>.npz` + `<output>_metadata.json` with the hosted API or the server in `ALPHAGENOME_ADDRESS`, skips windows that already have the outputs, and updates the dataset metadata. Every AlphaGenome output is supported: per-base tracks (RNA-seq, CAGE, PRO-cap, DNase, ATAC, splice sites and splice-site usage), 128 bp ChIP-seq tracks (histone marks, TFs; `values` has one row per bin and the file stores `resolution`), splice junctions (`starts`/`ends`/`strands`/`values`) and 2048 bp contact maps (`values` is bins × bins × tracks). `--ontology` takes any CURIE in the AlphaGenome catalog (`alphagenome catalog`); `--all-tissues` predicts every track. `--haplotypes` takes `H1`, `H2` and/or `ref`: `ref` predicts each window's reference sequence (`references/windows/<gene>/ref.window.fa`) into `references/windows/<gene>/predictions_ref/` (same files; recorded as `reference_outputs` in the window metadata), the baseline the visualizer draws next to individuals. Both are also started from the visualizer (Overview, Jobs, Import).
@@ -255,6 +256,16 @@ in `dataset_metadata.json`, leaving the v1 arm's own metadata keys untouched. Wr
 dataset view-cache key, so the two arms never share processed tensors. Which generations are
 available depends on the installed client: `alphagenome<2` serves v1 only, `alphagenome>=2`
 serves both.
+
+The other AlphaGenome entry points follow the same rules through
+`genomics.workflows.alphagenome.api` (one call per condition, composite CURIEs expanded, answers
+merged along the track axis, `biosample_curie` also exposed as `ontology_curie`):
+`alphagenome catalog` and `python -m genomics.workflows.alphagenome.alphagenome_output_tracks`
+take `--api-version` (the latter also `--conditions-output` on v2, the `supported_conditions()`
+table with each output type's imputation mode), `build_window_and_predict.py` takes
+`--api-version` for `--predict` and `--list-tissues`, and the visualizer, the live predictor and
+the neural module use `ALPHAGENOME_API_VERSION` (`1` when unset). The visualizer keys its
+prediction cache and its catalog file by generation, so switching never mixes the two.
 
 Use `--help` at any level:
 

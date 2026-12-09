@@ -1,9 +1,13 @@
 """Catalog of every AlphaGenome track: which tissues / cell types (ontology terms) each output has.
 
-Built from ``DnaClient.output_metadata()`` (one cheap call on the hosted API or a self-hosted
-server) and cached as JSON, so pickers can offer every ontology term with its track counts::
+Built from ``DnaClient.output_metadata()`` on AlphaGenome 1, or ``observed_metadata()`` on
+AlphaGenome 2 (one cheap call on the hosted API or a self-hosted server), and cached as JSON, so
+pickers can offer every ontology term with its track counts::
 
-    python -m genomics.workflows.alphagenome.catalog [--output catalog.json] [--csv tracks.csv]
+    python -m genomics.workflows.alphagenome.catalog [--output catalog.json] [--csv tracks.csv] [--api-version 2]
+
+On v2 the ``ontology_curie`` of each track is v2's ``biosample_curie``: a tissue or a composite
+tissue_celltype condition (``UBERON:0002097_CL:1000458``).
 """
 from __future__ import annotations
 
@@ -51,6 +55,9 @@ def build_catalog(output_metadata: Any, source: str = "") -> Dict[str, Any]:
             records = frame.to_dict(orient="records")
         except AttributeError:
             continue
+        for r in records:  # v2 names the biosample column biosample_curie
+            if not r.get("ontology_curie") and r.get("biosample_curie"):
+                r["ontology_curie"] = r["biosample_curie"]
         rows = [{k: _clean(r.get(k)) for k in TRACK_KEYS if _clean(r.get(k)) not in (None, "")} for r in records]
         tracks[name] = rows
         outputs[name] = {**spec.as_dict(), "tracks": len(rows), "ontologies": len({r.get("ontology_curie") for r in rows if r.get("ontology_curie")})}
@@ -81,10 +88,17 @@ def build_catalog(output_metadata: Any, source: str = "") -> Dict[str, Any]:
     }
 
 
-def fetch_catalog(client: Any, source: str = "") -> Dict[str, Any]:
-    from alphagenome.models import dna_client
+def fetch_catalog(client: Any, source: str = "", api_version: Any = None) -> Dict[str, Any]:
+    """Catalog of ``client``'s tracks; ``api_version`` must match the client's generation."""
+    from genomics.workflows.alphagenome.api import load_client_module, normalize_api_version
 
-    return build_catalog(client.output_metadata(organism=dna_client.Organism.HOMO_SAPIENS), source)
+    version = normalize_api_version(api_version)
+    dna_client = load_client_module(version)
+    organism = dna_client.Organism.HOMO_SAPIENS
+    metadata = client.observed_metadata(organism) if version == "2" else client.output_metadata(organism=organism)
+    catalog = build_catalog(metadata, source)
+    catalog["api_version"] = version
+    return catalog
 
 
 def load_catalog(path: Path) -> Optional[Dict[str, Any]]:
@@ -112,10 +126,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(prog="genomics alphagenome catalog", description="List every AlphaGenome output track and ontology term")
     parser.add_argument("--output", type=Path, default=Path("alphagenome_catalog.json"), help="JSON catalog to write")
     parser.add_argument("--csv", type=Path, default=None, help="Also write one row per track")
+    parser.add_argument("--api-version", default=None, help="AlphaGenome generation, 1 or 2 (default: ALPHAGENOME_API_VERSION, else 1)")
     args = parser.parse_args(argv)
     from genomics.core.alphagenome_connection import create_dna_client
 
-    catalog = fetch_catalog(create_dna_client(timeout=60.0), source=os.environ.get("ALPHAGENOME_ADDRESS") or "hosted API")
+    catalog = fetch_catalog(create_dna_client(timeout=60.0, api_version=args.api_version),
+                            source=os.environ.get("ALPHAGENOME_ADDRESS") or "hosted API", api_version=args.api_version)
     save_catalog(catalog, args.output)
     if args.csv:
         import csv

@@ -46,7 +46,8 @@ You never need to activate it. Override the choice with `ALPHAGENOME_SERVER_PYTH
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `ALPHAGENOME_API_KEY` | – (also read from `~/.env`) | hosted API key |
+| `ALPHAGENOME_API_KEY` | – (also read from `~/.env`, then the repository's git-ignored `.env`) | hosted API key |
+| `ALPHAGENOME_API_VERSION` | `1` | AlphaGenome generation (`1` or `2`) for callers without an `--api-version` flag: visualizer, live predictor, neural module, catalog |
 | `ALPHAGENOME_ADDRESS` | – | use a self-hosted server, e.g. `grpc://127.0.0.1:50051` |
 | `ALPHAGENOME_TLS_CA_CERT` | – | CA certificate of a self-signed TLS server |
 | `ALPHAGENOME_SERVER_DIR` | `../alphagenome_research`, then `~/.local/share/genomics/alphagenome_research` | checkout used for the local server |

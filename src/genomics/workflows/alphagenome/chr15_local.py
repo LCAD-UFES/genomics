@@ -366,7 +366,10 @@ def _predict_sequences_batched(dna_model, model, sequences: Sequence[str], reque
     import jax
     from alphagenome import tensor_utils
     from alphagenome.data import ontology
-    from alphagenome.models import dna_model as ag_dna_model
+    try:  # client 2.x moved the v1 API under alphagenome.models.v1
+        from alphagenome.models.v1 import dna_model as ag_dna_model
+    except ImportError:  # client 0.x
+        from alphagenome.models import dna_model as ag_dna_model
     from alphagenome_research.model import dna_model as ag_research_dna_model
     from alphagenome_research.model.metadata import metadata as metadata_lib
 

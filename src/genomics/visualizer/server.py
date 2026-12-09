@@ -1170,7 +1170,7 @@ class VisualizerApp:
         """The AlphaGenome track catalog with per-track rows (cached file or memory; fetched when a backend is ready)."""
         from genomics.workflows.alphagenome import catalog as ag_catalog
 
-        path = Path(self.cache_dir) / "alphagenome_catalog.json" if self.cache_dir else None
+        path = self._ag_catalog_path()
         with self._ag_catalog_lock:
             if self._ag_catalog is None and path is not None:
                 self._ag_catalog = ag_catalog.load_catalog(path)
@@ -1182,12 +1182,26 @@ class VisualizerApp:
                 client = self.alphagenome.create_client(timeout=30.0) if self.alphagenome is not None else None
                 if client is None:
                     return None
-                self._ag_catalog = ag_catalog.fetch_catalog(client, source=self._backend_summary()["label"])
+                self._ag_catalog = ag_catalog.fetch_catalog(client, source=self._backend_summary()["label"], api_version=self._ag_api_version())
             except Exception:
                 return None
             if path is not None:
                 ag_catalog.save_catalog(self._ag_catalog, path)
             return self._ag_catalog
+
+    def _ag_api_version(self) -> str:
+        """AlphaGenome generation of this server's calls (ALPHAGENOME_API_VERSION, else 1)."""
+        from genomics.workflows.alphagenome.api import default_api_version
+
+        return self.alphagenome.api_version if self.alphagenome is not None else default_api_version()
+
+    def _ag_catalog_path(self) -> Optional[Path]:
+        """Cached catalog file, one per AlphaGenome generation (v1 keeps its original name)."""
+        if not self.cache_dir:
+            return None
+        version = self._ag_api_version()
+        name = "alphagenome_catalog.json" if version == "1" else f"alphagenome_catalog.v{version}.json"
+        return Path(self.cache_dir) / name
 
     def _tissue_terms(self) -> Dict[str, Dict[str, Any]]:
         """{ontology: {name, type, rna_seq, junctions, gtex_tissue}} for every term with AlphaGenome RNA-seq."""
@@ -1802,7 +1816,7 @@ class VisualizerApp:
         """Every AlphaGenome output and ontology term with track counts (fetched once, then cached)."""
         from genomics.workflows.alphagenome import catalog as ag_catalog
 
-        path = Path(self.cache_dir) / "alphagenome_catalog.json" if self.cache_dir else None
+        path = self._ag_catalog_path()
         refresh = query.str("refresh", "") in ("1", "true")
         with self._ag_catalog_lock:
             if self._ag_catalog is None and path is not None and not refresh:
@@ -1818,8 +1832,8 @@ class VisualizerApp:
                 else:
                     from genomics.core.alphagenome_connection import create_dna_client
 
-                    client = create_dna_client(timeout=30.0)
-                fetched = ag_catalog.fetch_catalog(client, source=backend["label"])
+                    client = create_dna_client(timeout=30.0, api_version=self._ag_api_version())
+                fetched = ag_catalog.fetch_catalog(client, source=backend["label"], api_version=self._ag_api_version())
             except ImportError as exc:
                 raise HttpError(HTTPStatus.SERVICE_UNAVAILABLE, f"{exc}; install the client with: pip install -e '.[alphagenome]'")
             except Exception as exc:

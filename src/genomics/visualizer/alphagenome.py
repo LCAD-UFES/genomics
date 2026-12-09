@@ -290,13 +290,22 @@ class AlphaGenomeBackend:
     def create_client(self, timeout: float = 60.0):
         """A ``DnaClient`` for the selected backend, for calls made inside the visualizer."""
         from genomics.core.alphagenome_connection import create_dna_client, resolve_api_key
+        from genomics.workflows.alphagenome.api import load_client_module
 
         address, ca_cert = self._endpoint()
         if address:
-            return create_dna_client(address=address, ca_cert=ca_cert, timeout=timeout)
-        from alphagenome.models import dna_client
-
+            return create_dna_client(address=address, ca_cert=ca_cert, timeout=timeout, api_version=self.api_version)
+        # The hosted API directly: create_dna_client would honour an ALPHAGENOME_ADDRESS left in
+        # this process's environment, which the "cloud" mode must ignore.
+        dna_client = load_client_module(self.api_version)
         return dna_client.create(api_key=resolve_api_key(), timeout=timeout)
+
+    @property
+    def api_version(self) -> str:
+        """AlphaGenome generation of every call: ALPHAGENOME_API_VERSION, else 1."""
+        from genomics.workflows.alphagenome.api import default_api_version
+
+        return default_api_version()
 
     def describe(self) -> Dict[str, Any]:
         return {
@@ -305,6 +314,7 @@ class AlphaGenomeBackend:
             "label": self.label,
             "reasons": self.reasons(),
             "api_key_available": api_key_available(),
+            "api_version": self.api_version,
             "local": self.local.info(),
             "settings_path": str(self.settings_path),
         }
@@ -322,7 +332,8 @@ class AlphaGenomeBackend:
         try:
             from genomics.core.alphagenome_connection import check_connection
 
-            return check_connection(address, ca_cert, timeout=float(payload.get("timeout") or 10), predict=bool(payload.get("predict")))
+            return check_connection(address, ca_cert, timeout=float(payload.get("timeout") or 10), predict=bool(payload.get("predict")),
+                                    api_version=self.api_version)
         except ImportError as exc:
             return {"ok": False, "message": f"{exc}; install the client with: pip install -e '.[alphagenome]'"}
 
@@ -352,7 +363,8 @@ JUNCTION_KEYS = ("starts", "ends", "strands", "values")
 
 def predict_cached(backend: Optional["AlphaGenomeBackend"], cache_dir: Optional[Path], sequence: bytes, outputs: List[str],
                    terms: List[str], timeout: float = PREDICT_TIMEOUT) -> Dict[str, Any]:
-    """AlphaGenome prediction of one sequence, disk-cached by content, outputs and ontology terms.
+    """AlphaGenome prediction of one sequence, disk-cached by content, outputs, ontology terms and
+    AlphaGenome generation (``ALPHAGENOME_API_VERSION``; on v2 each term is one call, merged).
 
     Returns ``{output: (values (positions, tracks) float32, track metadata records)}``. ``outputs``
     are ``dna_output.Output`` attribute names (``rna_seq``, ``cage``, ...); ``splice_junctions``
@@ -363,7 +375,12 @@ def predict_cached(backend: Optional["AlphaGenomeBackend"], cache_dir: Optional[
 
     import numpy as np
 
-    key = hashlib.sha1(sequence + json.dumps([sorted(outputs), sorted(terms)]).encode()).hexdigest()
+    from genomics.workflows.alphagenome.api import default_api_version
+
+    api_version = backend.api_version if backend is not None else default_api_version()
+    # v1 keys keep their old form, so caches written before v2 support stay valid
+    key_parts = [sorted(outputs), sorted(terms)] + ([api_version] if api_version != "1" else [])
+    key = hashlib.sha1(sequence + json.dumps(key_parts).encode()).hexdigest()
     cache_dir = Path(cache_dir) if cache_dir else None
     if cache_dir is not None and (cache_dir / f"{key}.npz").exists():
         try:
@@ -377,14 +394,22 @@ def predict_cached(backend: Optional["AlphaGenomeBackend"], cache_dir: Optional[
     reasons = backend.reasons()
     if reasons:
         raise AlphaGenomeUnavailable(f"AlphaGenome backend not ready: {'; '.join(reasons)}")
-    from alphagenome.models import dna_client
-
+    from genomics.workflows.alphagenome.api import load_client_module, predict_by_plan
     from genomics.workflows.alphagenome.predict_dataset import junction_arrays, metadata_records
 
+    dna_client = load_client_module(api_version)
     client = backend.create_client()
     requested = [getattr(dna_client.OutputType, o.upper()) for o in outputs]
+    text = sequence.decode("ascii")
+
+    def run():
+        return predict_by_plan(
+            lambda **selection: client.predict_sequence(text, requested_outputs=requested, **selection),
+            api_version, terms, outputs, client=client,
+        )
+
     with ThreadPoolExecutor(max_workers=1) as pool:
-        future = pool.submit(client.predict_sequence, sequence.decode("ascii"), requested_outputs=requested, ontology_terms=terms or None)
+        future = pool.submit(run)
         try:
             prediction = future.result(timeout=timeout)
         except FutureTimeout:

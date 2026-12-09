@@ -150,6 +150,10 @@ class AlphaGenomeAnalyzer:
         """
         self.api_key = api_key
         self.config = config or DEFAULT_CONFIG
+        # AlphaGenome generation: config['api_version'], else ALPHAGENOME_API_VERSION, else 1
+        from genomics.workflows.alphagenome.api import normalize_api_version
+
+        self.api_version = normalize_api_version(self.config.get('api_version'))
         self.model = None
         self._initialized = False
         
@@ -161,14 +165,17 @@ class AlphaGenomeAnalyzer:
             True se inicialização bem-sucedida
         """
         try:
-            from alphagenome.models import dna_client
             from alphagenome.data import genome
-            
-            console.print("[cyan]Inicializando conexão com AlphaGenome...[/cyan]")
+
+            from genomics.workflows.alphagenome.api import load_client_module
+
+            dna_client = load_client_module(self.api_version)
+
+            console.print(f"[cyan]Inicializando conexão com AlphaGenome v{self.api_version}...[/cyan]")
             from genomics.core.alphagenome_connection import create_dna_client
 
             # Hosted API, or the self-hosted server named by ALPHAGENOME_ADDRESS.
-            self.model = create_dna_client(api_key=self.api_key or None)
+            self.model = create_dna_client(api_key=self.api_key or None, api_version=self.api_version)
             self.dna_client = dna_client
             self.genome = genome
             self._initialized = True
@@ -242,11 +249,14 @@ class AlphaGenomeAnalyzer:
                 # Usar termos padrão: cérebro, fígado, coração
                 ontology_terms = ['UBERON:0000955', 'UBERON:0002107', 'UBERON:0000948']
             
-            # Fazer predição usando predict_interval
-            outputs = self.model.predict_interval(
-                interval=interval,
-                ontology_terms=ontology_terms,
-                requested_outputs=output_types
+            # Fazer predição usando predict_interval (no v2, uma chamada por condição, unidas)
+            from genomics.workflows.alphagenome.api import predict_by_plan
+
+            outputs = predict_by_plan(
+                lambda **selection: self.model.predict_interval(
+                    interval=interval, requested_outputs=output_types, **selection),
+                self.api_version, ontology_terms,
+                [str(ot).split('.')[-1].lower() for ot in output_types], client=self.model,
             )
             
             return {
@@ -317,12 +327,24 @@ class AlphaGenomeAnalyzer:
                 # Usar termos padrão: cérebro, fígado, coração
                 ontology_terms = ['UBERON:0000955', 'UBERON:0002107', 'UBERON:0000948']
             
-            outputs = self.model.predict_variant(
-                interval=interval,
-                variant=variant,
-                ontology_terms=ontology_terms,
-                requested_outputs=[self.dna_client.OutputType.RNA_SEQ]
+            from types import SimpleNamespace
+
+            from genomics.workflows.alphagenome.api import merge_outputs, predict_by_plan
+
+            answers = []
+            predict_by_plan(
+                lambda **selection: answers.append(self.model.predict_variant(
+                    interval=interval, variant=variant,
+                    requested_outputs=[self.dna_client.OutputType.RNA_SEQ], **selection)) or SimpleNamespace(),
+                self.api_version, ontology_terms, [], client=self.model,
             )
+            if len(answers) == 1:
+                outputs = answers[0]
+            else:  # v2: one call per condition; merge reference and alternate separately
+                outputs = SimpleNamespace(
+                    reference=merge_outputs([a.reference for a in answers], ['rna_seq']),
+                    alternate=merge_outputs([a.alternate for a in answers], ['rna_seq']),
+                )
             
             return {
                 'sequence_id': seq_id,

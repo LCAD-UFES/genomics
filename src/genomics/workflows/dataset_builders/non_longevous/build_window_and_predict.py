@@ -96,10 +96,15 @@ import numpy as np
 # We no longer use a global constant; window_size is passed dynamically
 
 
-def _load_alphagenome_modules():
+def _load_alphagenome_modules(api_version=None):
+    """``gene_annotation`` and the ``dna_client`` module of AlphaGenome ``api_version``
+    (1 or 2; default ALPHAGENOME_API_VERSION, else 1)."""
     try:
         from alphagenome.data import gene_annotation
-        from alphagenome.models import dna_client
+
+        from genomics.workflows.alphagenome.api import load_client_module
+
+        dna_client = load_client_module(api_version)
     except ImportError as exc:
         raise ImportError(
             "AlphaGenome is required for gene lookup, tissue listing, and predictions. "
@@ -734,9 +739,11 @@ def process_window(
     # 5) Optional: AlphaGenome predictions
     if args.predict:
         print("[INFO] Running AlphaGenome predictions ...")
-        _gene_annotation, dna_client = _load_alphagenome_modules()
+        _gene_annotation, dna_client = _load_alphagenome_modules(args.api_version)
         from genomics.core.alphagenome_connection import backend_configured, create_dna_client
+        from genomics.workflows.alphagenome.api import normalize_api_version, predict_by_plan
 
+        api_version = normalize_api_version(args.api_version)
         if not backend_configured(args.api_key):
             raise RuntimeError(
                 "No AlphaGenome backend: use --api-key or set ALPHAGENOME_API_KEY (hosted API), or set "
@@ -745,7 +752,7 @@ def process_window(
 
         def make_client():
             # Hosted API, or the self-hosted server named by ALPHAGENOME_ADDRESS.
-            return create_dna_client(api_key=args.api_key)
+            return create_dna_client(api_key=args.api_key, api_version=api_version)
 
         # One-element box so a retry can swap in a fresh channel: a half-open
         # connection stays broken for every later call on the same client.
@@ -823,9 +830,15 @@ def process_window(
             print(f"[INFO] Running prediction for {tag}...", flush=True)
 
             start_time = time.time()
-            outputs = predict_sequence_resilient(
-                client_box, make_client, seq, requested_outputs, ontology_terms,
-                timeout_s=args.api_timeout, max_attempts=args.api_max_attempts,
+            # v1: one call; v2: one call per condition, merged along the track axis
+            outputs = predict_by_plan(
+                lambda **selection: predict_sequence_resilient(
+                    client_box, make_client, seq, requested_outputs,
+                    timeout_s=args.api_timeout, max_attempts=args.api_max_attempts,
+                    selection=selection,
+                ),
+                api_version, ontology_terms,
+                [str(o).split('.')[-1].lower() for o in requested_outputs], client=client_box[0],
             )
             elapsed = time.time() - start_time
 
@@ -921,6 +934,10 @@ def main():
     ap.add_argument("--variant-filter", choices=["all", "snps"], default="all",
                     help="Variants used to build personalized FASTA. 'snps' excludes INDEL/SV before consensus.")
     ap.add_argument("--api-key", help="AlphaGenome API key (or set ALPHAGENOME_API_KEY env var; not needed with ALPHAGENOME_ADDRESS)")
+    ap.add_argument("--api-version", default=None,
+                    help="AlphaGenome generation, 1 or 2 (default: ALPHAGENOME_API_VERSION, else 1). "
+                         "On v2 each --ontology term is one call (bare CL: terms are expanded to the "
+                         "composite condition) and the answers are merged along the track axis.")
     ap.add_argument("--ontology", "--tissue", dest="ontology", help="Ontology CURIE(s) for tissue/cell type. Single: UBERON:0002107. Multiple (comma-separated): UBERON:0002107,CL:0002601. If not provided, uses all tissues/cells.")
     ap.add_argument("--outputs", default="RNA-seq", help="Comma-separated requested outputs (e.g., RNA-seq,ATAC-seq)")
     ap.add_argument("--list-outputs", action="store_true", help="List available output types and exit")
@@ -940,7 +957,7 @@ def main():
     
     # Handle --list-outputs early
     if args.list_outputs:
-        _gene_annotation, dna_client = _load_alphagenome_modules()
+        _gene_annotation, dna_client = _load_alphagenome_modules(args.api_version)
         print("Available OutputType attributes in AlphaGenome:")
         for attr in sorted(dir(dna_client.OutputType)):
             if not attr.startswith('_') and attr.isupper():
@@ -949,16 +966,18 @@ def main():
     
     # Handle --list-tissues (requires API key)
     if args.list_tissues:
-        _gene_annotation, dna_client = _load_alphagenome_modules()
+        _gene_annotation, dna_client = _load_alphagenome_modules(args.api_version)
         from genomics.core.alphagenome_connection import backend_configured, create_dna_client
+        from genomics.workflows.alphagenome.api import fetch_track_metadata
 
         if not backend_configured(args.api_key):
             print("[ERROR] No AlphaGenome backend: use --api-key, set ALPHAGENOME_API_KEY, or set ALPHAGENOME_ADDRESS to a self-hosted server.", file=sys.stderr)
             sys.exit(1)
 
         print("[INFO] Loading tissue metadata from AlphaGenome (this may take a few seconds)...")
-        client = create_dna_client(api_key=args.api_key)
-        metadata = client.output_metadata(dna_client.Organism.HOMO_SAPIENS).concatenate()
+        client = create_dna_client(api_key=args.api_key, api_version=args.api_version)
+        # v1 output_metadata / v2 observed_metadata; ontology_curie is v2's biosample_curie
+        metadata = fetch_track_metadata(client, dna_client, args.api_version)
         
         # Get unique tissues/cells
         tissues = metadata[['ontology_curie', 'biosample_name', 'biosample_type']].drop_duplicates()

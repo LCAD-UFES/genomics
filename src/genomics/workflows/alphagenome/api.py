@@ -23,15 +23,23 @@ reach this repository:
     RNA-seq against v1's 2 per tissue -- because v2 spans assay title x endedness x pipeline as
     well as strand. :func:`select_tracks` is how a caller keeps only the comparable ones.
 
+``default version``
+    Callers that take no explicit version (the visualizer, the catalog, the live predictor...)
+    use ``ALPHAGENOME_API_VERSION`` from the environment, else ``1``; an explicit argument such
+    as ``--api-version`` always wins.
+
 Importable without the ``alphagenome`` client: only :func:`load_client_module` imports it.
 """
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 API_VERSIONS = ("1", "2")
 DEFAULT_API_VERSION = "1"
+#: Environment variable naming the generation used when a caller passes no version.
+API_VERSION_ENV = "ALPHAGENOME_API_VERSION"
 
 #: Candidate client modules per generation, most specific first. Both expose ``create``,
 #: ``DnaClient`` and ``OutputType``. Client ``2.x`` moved the v1 API from
@@ -63,9 +71,13 @@ class TrackSelectionError(ValueError):
 
 
 def normalize_api_version(value: Any) -> str:
-    """``1``/``2``, also accepting ``v1``, ``v2``, ``1.0``, ``2.0.0`` and ``None`` (-> default)."""
+    """``1``/``2``, also accepting ``v1``, ``v2``, ``1.0``, ``2.0.0`` and ``None`` (-> default).
+
+    ``None`` or ``""`` means :func:`default_api_version`: ``ALPHAGENOME_API_VERSION`` if set,
+    else ``1``.
+    """
     if value is None or value == "":
-        return DEFAULT_API_VERSION
+        return default_api_version()
     text = str(value).strip().lower().lstrip("v")
     major = text.split(".", 1)[0]
     if major not in API_VERSIONS:
@@ -73,6 +85,12 @@ def normalize_api_version(value: Any) -> str:
             f"Unknown AlphaGenome API version {value!r}; choose among {', '.join(API_VERSIONS)}"
         )
     return major
+
+
+def default_api_version() -> str:
+    """``ALPHAGENOME_API_VERSION`` from the environment, normalized, else ``1``."""
+    raw = os.environ.get(API_VERSION_ENV, "").strip()
+    return normalize_api_version(raw) if raw else DEFAULT_API_VERSION
 
 
 def load_client_module(api_version: Any = DEFAULT_API_VERSION) -> Any:
@@ -300,3 +318,126 @@ def concat_track_axis(
     if len(shapes) > 1:
         raise ValueError(f"conditions answered with mismatched shapes: {sorted(shapes)}")
     return np.concatenate(arrays, axis=-1), records
+
+
+# ---------------------------------------------------------------------------
+# One prediction, whichever the generation
+# ---------------------------------------------------------------------------
+
+def metadata_of(track_metadata: Any) -> Any:
+    """Track metadata of a ``client.observed_metadata()`` (v2) / ``output_metadata()`` (v1) call
+    as one DataFrame with an ``output_type`` column, plus ``ontology_curie`` on v2 too.
+
+    v2 names the biosample column ``biosample_curie``; copying it to ``ontology_curie`` lets
+    readers written for v1 keep working on either answer.
+    """
+    table = track_metadata.concatenate()
+    if "ontology_curie" not in table.columns and "biosample_curie" in table.columns:
+        table = table.assign(ontology_curie=table["biosample_curie"])
+    return table
+
+
+def fetch_track_metadata(client: Any, dna_client: Any, api_version: Any = None) -> Any:
+    """Every track the model knows, as :func:`metadata_of` returns it.
+
+    v1 answers ``output_metadata``; v2 renamed it ``observed_metadata`` (the tracks seen in
+    training; :meth:`supported_conditions` lists what can be predicted beyond those).
+    """
+    organism = dna_client.Organism.HOMO_SAPIENS
+    if normalize_api_version(api_version) == "2":
+        return metadata_of(client.observed_metadata(organism))
+    return metadata_of(client.output_metadata(organism))
+
+
+@dataclass
+class MergedTrackData:
+    """Several calls' answers for one output, concatenated along the track axis.
+
+    Exposes the ``values`` / ``metadata`` / ``resolution`` attributes code written for one
+    ``TrackData`` reads, so a merged v2 answer can stand in for a v1 one.
+    """
+
+    values: Any
+    metadata: Any
+    resolution: Optional[int] = None
+
+
+class MergedOutput:
+    """Stand-in for an ``Output`` holding merged answers, one attribute per output name."""
+
+    def __init__(self, tracks: Dict[str, Any]):
+        self._tracks = dict(tracks)
+
+    def __getattr__(self, name: str) -> Any:
+        tracks = self.__dict__.get("_tracks", {})
+        if name in tracks:
+            return tracks[name]
+        return None
+
+
+#: ``Output`` attributes per output kind: the splice junction answer cannot be merged.
+JUNCTION_ATTRS = ("splice_junctions",)
+
+
+def merge_outputs(outputs: Sequence[Any], attrs: Iterable[str]) -> Any:
+    """One ``Output``-like object from several calls' ``Output`` objects (one per v2 condition).
+
+    A single output is returned unchanged. For several, each attribute's ``values`` are
+    concatenated along the last (track) axis and the metadata DataFrames stacked in the same
+    order; junctions raise, as in :func:`concat_track_axis`.
+    """
+    outputs = list(outputs)
+    if len(outputs) == 1:
+        return outputs[0]
+    import numpy as np
+    import pandas as pd
+
+    merged: Dict[str, Any] = {}
+    for attr in attrs:
+        datas = [getattr(o, attr, None) for o in outputs]
+        datas = [d for d in datas if d is not None and getattr(d, "values", None) is not None]
+        if not datas:
+            continue
+        if attr in JUNCTION_ATTRS and len(datas) > 1:
+            raise ValueError(
+                "splice junctions cannot be merged across AlphaGenome v2 conditions: each call "
+                "predicts its own junction set. Request one condition at a time for SPLICE_JUNCTIONS."
+            )
+        arrays = [np.asarray(d.values) for d in datas]
+        shapes = {a.shape[:-1] for a in arrays}
+        if len(shapes) > 1:
+            raise ValueError(f"{attr}: conditions answered with mismatched shapes: {sorted(shapes)}")
+        resolutions = {getattr(d, "resolution", None) for d in datas}
+        metas = [getattr(d, "metadata", None) for d in datas]
+        metadata = pd.concat([m for m in metas if m is not None], ignore_index=True) if any(m is not None for m in metas) else None
+        merged[attr] = MergedTrackData(
+            values=np.concatenate(arrays, axis=-1),
+            metadata=metadata,
+            resolution=resolutions.pop() if len(resolutions) == 1 else None,
+        )
+    return MergedOutput(merged)
+
+
+def predict_by_plan(
+    predict: Any,
+    api_version: Any,
+    terms: Optional[Sequence[str]],
+    attrs: Iterable[str],
+    client: Any = None,
+    resolve: bool = True,
+) -> Any:
+    """Run one prediction for ``terms`` on either generation and return one ``Output``-like answer.
+
+    ``predict(**selection)`` makes a single call with the tissue-selection keyword arguments
+    (``ontology_terms=[...]`` on v1, ``condition=...`` on v2). v1 needs one call; v2 one per
+    condition, whose answers are merged with :func:`merge_outputs`. With ``client`` and
+    ``resolve`` set, v2's bare CURIEs (``CL:1000458``) are first expanded to the composite
+    condition (``UBERON:0002097_CL:1000458``) by :func:`resolve_conditions`.
+    """
+    version = normalize_api_version(api_version)
+    terms = [str(t).strip() for t in (terms or []) if str(t).strip()]
+    if version == "2" and terms and resolve and client is not None:
+        mapping = resolve_conditions(client, terms)
+        terms = [mapping[t] for t in terms]
+    specs = plan_calls(version, terms)
+    return merge_outputs([predict(**spec.kwargs) for spec in specs], list(attrs))

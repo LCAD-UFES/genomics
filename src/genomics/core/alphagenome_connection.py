@@ -9,7 +9,8 @@ Configuration (explicit arguments win over the environment):
 
 * ``ALPHAGENOME_ADDRESS`` -- self-hosted server, e.g. ``grpc://10.0.0.5:50051`` (plaintext),
   ``grpcs://10.0.0.5:50051`` (TLS) or ``10.0.0.5:50051`` (TLS detected automatically).
-  Unset means the hosted API, which needs ``ALPHAGENOME_API_KEY`` (env or ``~/.env``).
+  Unset means the hosted API, which needs ``ALPHAGENOME_API_KEY`` (the environment, ``~/.env``,
+  or the repository's own git-ignored ``.env``, in that order).
 * ``ALPHAGENOME_TLS_CA_CERT`` -- CA certificate (PEM) that signed a self-hosted server's TLS
   certificate (``certs/ca.crt`` from ``alphagenome_research/scripts/generate_certs.sh``).
 
@@ -61,14 +62,25 @@ def read_dotenv(path: Path) -> Dict[str, str]:
     return values
 
 
+def project_dotenv() -> Path:
+    """The repository's own ``.env`` (git-ignored): ``<repo>/.env`` for a source checkout."""
+    return Path(__file__).resolve().parents[3] / ".env"
+
+
 def resolve_api_key(explicit: Optional[str] = None) -> str:
-    """Resolve the AlphaGenome API key from an explicit argument, the environment, or ``~/.env``,
-    raising a clear error if none is found."""
+    """Resolve the AlphaGenome API key from an explicit argument, the environment, ``~/.env`` or
+    the repository's ``.env``, raising a clear error if none is found."""
     if explicit:
         return explicit
-    api_key = os.environ.get(API_KEY_ENV) or read_dotenv(Path.home() / ".env").get(API_KEY_ENV)
+    api_key = (
+        os.environ.get(API_KEY_ENV)
+        or read_dotenv(Path.home() / ".env").get(API_KEY_ENV)
+        or read_dotenv(project_dotenv()).get(API_KEY_ENV)
+    )
     if not api_key:
-        raise RuntimeError(f"{API_KEY_ENV} not found in the environment, an explicit argument, or ~/.env.")
+        raise RuntimeError(
+            f"{API_KEY_ENV} not found in an explicit argument, the environment, ~/.env or {project_dotenv()}."
+        )
     return api_key
 
 
