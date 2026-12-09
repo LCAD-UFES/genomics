@@ -15,6 +15,7 @@ Gera as tabelas agregadas do dashboard "ABraOM / SABE — estatísticas do datas
 | `notch1_association_scan.py` | Varredura de associação variante a variante (statsmodels) de todas as variáveis clínicas na região do VCF, com três modelos de covariáveis e correção para múltiplos testes. |
 | `association_dashboard_tables.py` | Gera as tabelas agregadas do dashboard de associação a partir da saída da varredura. |
 | `phase_region.py` | Corrige REF/ALT contra o hg38 e faz o phasing da região com Beagle 5.5 contra os painéis do 1000 Genomes e HGDP + 1000 Genomes, com validação em trios. |
+| `build_notch1_dataset.py` | Monta o dataset do ABraOM no layout canônico (`vcf-import`): uma janela de 524 kb centrada em NOTCH1 a partir do VCF faseado (fora dos ~160 kb do VCF a sequência é a de referência), com idade, sexo, coorte, ancestralidade e variáveis clínicas como metadados por amostra. Saída em `data/abraom/notch1_dataset/`. |
 | `alphagenome2_conditions.py` | Baixa os metadados do AlphaGenome 2 (trilhas observadas e condições suportadas, com o modo de imputação) e confere os tecidos recomendados. Precisa de `ALPHAGENOME_API_KEY` no `.env` do projeto (ignorado pelo Git) ou em `~/.env`. Saída em `results/alphagenome_metadata/`. |
 | `association_dashboard.html` | Página do dashboard de associação, com explicações e referências. |
 | `dashboard.html` | Página do dashboard (tipo "Data" dos artefatos do Claude). Não contém números: tudo é desenhado a partir das tabelas. |
