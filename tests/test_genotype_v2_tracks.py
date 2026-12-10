@@ -159,3 +159,31 @@ def test_onehot_rows_are_aligned_like_alphagenome_tracks(tmp_path, monkeypatch):
     assert signals[:, 3].sum() == 0 and signals[:, 7].sum() == 0   # deletion / no base
     assert masks.shape[0] == 4                                     # ins, del, valid, snp
     assert masks[1, 3] == 1 and masks[3, 1] == 1                   # deletion and SNP marked
+
+
+def test_model_row_check_accepts_v2_and_onehot_layouts(tmp_path):
+    from genomics.predictors.genotype_based.models.nn_model import _resolve_gene_rows
+
+    def cfg(**di):
+        return PipelineConfig.model_validate({
+            "dataset_input": {"dataset_dir": str(tmp_path), "consensus_dataset_dir": str(tmp_path),
+                              "alphagenome_outputs": ["rna_seq"], "tensor_layout": "haplotype_channels",
+                              "genes_to_use": ["G"], "window_center_size": 64, **di},
+            "output": {"prediction_target": "superpopulation", "known_classes": ["A"]},
+        })
+
+    v2 = cfg(alphagenome_api_version="2", feature_mode="signals_only", ontology_terms=["U:1", "U:2", "U:3", "U:4", "U:5"],
+             gene_track_strands={"G": "-"})
+    assert _resolve_gene_rows(v2, (20, 64))[1] == list(range(20))   # 10 tracks per haplotype
+    with pytest.raises(ValueError, match="AlphaGenome 2"):
+        _resolve_gene_rows(v2, (21, 64))
+    v2m = cfg(alphagenome_api_version="2", feature_mode="signals_and_masks", indel_include_valid_mask=True,
+              indel_include_snp_mask=True, ontology_terms=["U:1"])
+    assert len(_resolve_gene_rows(v2m, (28, 64))[1]) == 28          # 10 tracks + 4 masks per haplotype
+    with pytest.raises(ValueError):
+        _resolve_gene_rows(v2m, (8, 64))                            # masks alone: no signal row
+    onehot = cfg(signal_source="onehot_sequence", feature_mode="signals_and_masks", indel_include_valid_mask=True,
+                 indel_include_snp_mask=True)
+    assert len(_resolve_gene_rows(onehot, (16, 64))[1]) == 16       # (4 one-hot + 4 masks) x 2
+    with pytest.raises(ValueError):
+        _resolve_gene_rows(onehot, (20, 64))

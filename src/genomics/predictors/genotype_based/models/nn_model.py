@@ -44,6 +44,20 @@ def _resolve_gene_rows(config: PipelineConfig, input_shape: Tuple[int, int]) -> 
             else:
                 num_strands = len(config.dataset_input.track_strands or []) or 2
             signal_rows = num_strands * num_ontologies
+            num_haplotypes = 2 if config.dataset_input.haplotype_mode == "H1+H2" else 1
+            if config.dataset_input.signal_source == "onehot_sequence":
+                signal_rows = 4  # A, C, G, T
+            elif config.dataset_input.alphagenome_api_version != "1" and config.dataset_input.feature_mode != "masks_only":
+                # AlphaGenome 2 answers several tracks per (condition, strand), so the row count
+                # is read from the data; only check what the config can guarantee
+                per_gene = input_shape[0] // max(num_haplotypes * len(genes_to_use), 1)
+                min_rows = mask_channels + 1 if config.dataset_input.feature_mode == "signals_and_masks" else 1
+                if input_shape[0] % (num_haplotypes * len(genes_to_use)) or per_gene < min_rows:
+                    raise ValueError(
+                        f"tensor_layout='haplotype_channels' com AlphaGenome 2: {input_shape[0]} linhas não se dividem "
+                        f"em {num_haplotypes} haplótipo(s) x {len(genes_to_use)} gene(s) com ao menos {min_rows} linha(s) cada"
+                    )
+                return genes_to_use, list(range(input_shape[0]))
             if config.dataset_input.feature_mode == "masks_only":
                 rows_per_gene = mask_channels
             elif config.dataset_input.feature_mode == "signals_only":
