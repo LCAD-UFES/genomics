@@ -1548,6 +1548,17 @@ class ProcessedGenomicDataset(Dataset):
             return (self._rows_per_gene() * num_genes, effective)
 
         if self.config.dataset_input.tensor_layout == "haplotype_channels":
+            if self.config.dataset_input.alphagenome_api_version != "1":
+                # AlphaGenome 2 answers several tracks per (condition, strand) -- assay title x
+                # endedness x pipeline -- so the row count cannot be derived from the config:
+                # read it from a real sample
+                for idx in range(min(8, len(self))):
+                    try:
+                        f, _ = self[idx]
+                    except Exception:
+                        continue
+                    s = f.shape
+                    return (s[0] * s[1], s[2]) if len(s) == 3 else (s[0], s[1])
             effective = self.window_center_size // max(self.downsample_factor, 1)
             num_genes = len(self.config.dataset_input.genes_to_use or []) or 1
             num_haplotypes = 2 if self.haplotype_mode == "H1+H2" else 1
@@ -1707,6 +1718,10 @@ class CachedProcessedDataset(Dataset):
     def _load_input_shape_hint(self) -> Optional[Tuple[int, int]]:
         meta_path = self.data_file.parent / "metadata.json"
         if not meta_path.exists():
+            return None
+        if self.config.dataset_input.alphagenome_api_version != "1":
+            # v2's row count is not predictable from the config (several tracks per condition),
+            # so neither the stored hint nor the expected shape can be trusted: read a sample
             return None
         try:
             with open(meta_path) as f:

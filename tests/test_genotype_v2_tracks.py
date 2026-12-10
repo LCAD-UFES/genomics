@@ -62,3 +62,28 @@ def test_fallback_metadata_path_uses_predictions_suffix(tmp_path):
     (d / "rna_seq_metadata.json").write_text(json.dumps({"metadata": V2_RNA}), encoding="utf-8")
     ds = _dataset(tmp_path, predictions_dir_suffix="_v2", alphagenome_api_version="2")
     assert ds._load_prediction_track_metadata("S1", "G", "H1", "rna_seq") == V2_RNA
+
+
+def test_v2_input_shape_comes_from_a_real_sample(tmp_path, monkeypatch):
+    """v2 answers several tracks per (condition, strand): 5 conditions gave 10 RNA-seq rows per
+    haplotype on ABraOM, so a shape computed as one row per condition built a CNN for half the
+    input. The shape must be read from an actual processed sample."""
+    import torch
+
+    config = PipelineConfig.model_validate({
+        "dataset_input": {"dataset_dir": str(tmp_path), "consensus_dataset_dir": str(tmp_path),
+                          "alphagenome_outputs": ["rna_seq"], "tensor_layout": "haplotype_channels",
+                          "feature_mode": "signals_only", "alphagenome_api_version": "2",
+                          "predictions_dir_suffix": "_v2", "genes_to_use": ["G"],
+                          "ontology_terms": ["UBERON:1", "UBERON:2", "UBERON:3", "UBERON:4", "UBERON:5"],
+                          "gene_track_strands": {"G": "-"}, "window_center_size": 64},
+        "output": {"prediction_target": "superpopulation", "known_classes": ["A"]},
+    })
+    try:
+        ds = ProcessedGenomicDataset(_Base(), config, normalization_params={"mean": 0.0, "std": 1.0},
+                                     compute_normalization=False)
+    except Exception as exc:  # the haplotype_channels mappers need dataset files
+        pytest.skip(f"cannot build a haplotype_channels dataset here: {exc}")
+    monkeypatch.setattr(ProcessedGenomicDataset, "__len__", lambda self: 1)
+    monkeypatch.setattr(ProcessedGenomicDataset, "__getitem__", lambda self, i: (torch.zeros(2, 10, 64), torch.tensor(0)))
+    assert ds.get_input_shape() == (20, 64)
