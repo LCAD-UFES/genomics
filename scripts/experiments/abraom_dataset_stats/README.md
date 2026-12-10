@@ -18,6 +18,8 @@ Gera as tabelas agregadas do dashboard "ABraOM / SABE — estatísticas do datas
 | `build_notch1_dataset.py` | Monta o dataset do ABraOM no layout canônico (`vcf-import`): uma janela de 524 kb centrada em NOTCH1 a partir do VCF faseado (fora dos ~160 kb do VCF a sequência é a de referência), com idade, sexo, coorte, ancestralidade e variáveis clínicas como metadados por amostra. Saída em `data/abraom/notch1_dataset/`. |
 | `make_training_configs.py` | Escreve as configs do preditor genotípico (CNN2 sobre as trilhas AlphaGenome 2 da janela de NOTCH1): alvos `hipertensao_c_4` e `ureia_resid` (ureia residualizada, opção 2) × variantes `plain`, `covin` (opção 3), `adv` (opção 5), `strat` (opção 4) e `negctl` (só melanócito), em três arms da mesma rede: `<saída>_*` (só AlphaGenome), `<saída>+masks_*` (AlphaGenome + máscaras de variante) `genotype_*` (só máscaras: o baseline neural sem AlphaGenome) e `onehot+masks_*` (a sequência do haplótipo em one-hot + máscaras: o controle só de sequência). Lê dos metadados quantas trilhas cada haplótipo tem e ajusta o kernel. Saída em `data/abraom/training_configs/`. |
 | `run_training_suite.py` | Treina cada config, avalia o melhor checkpoint no teste e roda `covariate_baseline` (opção 1) e `stratified_evaluation` (opção 4); depois compara cada arm AlphaGenome com os arms só genótipo e só sequência (e o de sequência com o de genótipo) de mesmo alvo e variante (`compare_models`, bruto e ajustado por covariáveis). Resume em `data/abraom/training_summary.tsv` e `data/abraom/model_comparisons.tsv`. Retoma do ponto onde parou. |
+| `methods_dashboard_tables.py` | Gera as tabelas agregadas do painel de métodos e resultados (pipeline, braços, alvos, experimentos com status e métricas, comparações pareadas) em `data/abraom/methods_dashboard/`. |
+| `methods_dashboard.html` | Página do painel "ABraOM / SABE — o AlphaGenome contribui? Métodos e resultados" (https://claude.ai/artifact/DHR2YVhUgsFqHWtJSzsBvW). Não contém números: tudo vem das tabelas. |
 | `alphagenome2_conditions.py` | Baixa os metadados do AlphaGenome 2 (trilhas observadas e condições suportadas, com o modo de imputação) e confere os tecidos recomendados. Precisa de `ALPHAGENOME_API_KEY` no `.env` do projeto (ignorado pelo Git) ou em `~/.env`. Saída em `results/alphagenome_metadata/`. |
 | `association_dashboard.html` | Página do dashboard de associação, com explicações e referências. |
 | `dashboard.html` | Página do dashboard (tipo "Data" dos artefatos do Claude). Não contém números: tudo é desenhado a partir das tabelas. |
@@ -125,6 +127,16 @@ Depois de gerar as tabelas novas, peça ao Claude para:
 2. **Atualizar a página, se precisar:** gravar o `.html` correspondente como `index.html` do dashboard, caso a página tenha mudado.
 
 Para criar um dashboard novo a partir do zero, use o tipo "Data". Cada tabela vira um dataset `{kind: "file", format: "json", fixed: true}` com os títulos de `datasets.json`, e a página é o `dashboard.html`.
+
+## Painel de métodos e resultados
+
+A cada lote de experimentos concluídos, no servidor:
+
+```bash
+PYTHONPATH=src python scripts/experiments/abraom_dataset_stats/methods_dashboard_tables.py
+```
+
+Depois, reenvie os JSON de `data/abraom/methods_dashboard/` como arquivos do painel e atualize o `updated` de cada tabela. As tabelas são agregadas, sem IDs nem valores individuais; quem abre o painel pode ler os arquivos inteiros.
 
 ## Ressalvas conhecidas
 

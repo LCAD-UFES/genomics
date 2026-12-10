@@ -1,0 +1,454 @@
+<meta name="dash-one-writer">
+<style>
+.md { display: flex; flex-direction: column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.md h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.md h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+.md h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.md p, .md li { line-height: 1.55; max-width: 80ch; }
+.md a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.md-lede { margin: var(--cds-gap-sm) 0 0; }
+.md-muted { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-sm); }
+.md-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+.md-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.md-tl { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.md-tv { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); }
+.md-ts { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); }
+.md-steps { counter-reset: s; list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-md); }
+.md-steps li { counter-increment: s; position: relative; padding-left: 36px; }
+.md-steps li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: var(--color-panel); border: 1px solid var(--color-border-line); display: flex; align-items: center; justify-content: center; font-size: var(--cds-font-size-caption); }
+.md-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--cds-gap-md); }
+.md-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-sm); }
+.md-chart { position: relative; min-height: 200px; }
+.md-chart svg { display: block; overflow: visible; }
+.md-chart text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+.md-chart .lbl { fill: var(--color-fg); }
+.md-chart .grid line { stroke: var(--cds-chart-grid); }
+.md-chart .grid path { stroke: none; }
+.md-chart .axis path, .md-chart .axis line { stroke: var(--cds-chart-axis); }
+.md-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.md-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.md-sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.md-swl { width: 16px; height: 0; border-top: 2px dashed; display: inline-block; }
+.md-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: 6px 8px; font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 5; }
+.md-tip div + div { color: var(--cds-text-secondary); }
+.md-tw { overflow-x: auto; }
+.md table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.md th, .md td { padding: 6px 8px; border-bottom: 1px solid var(--color-border-line); text-align: right; white-space: nowrap; }
+.md th:first-child, .md td:first-child, .md th.l, .md td.l { text-align: left; }
+.md td.wrap { white-space: normal; min-width: 220px; }
+.md th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+.md-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--cds-font-size-caption); border: 1px solid var(--color-border-line); }
+.md-status.s-done { background: var(--cds-chart-status-positive, var(--color-panel)); color: var(--color-bg, #fff); border-color: transparent; }
+.md-status.s-run { border-style: dashed; }
+.md-status.s-fail { background: var(--cds-chart-status-critical); color: var(--color-bg, #fff); border-color: transparent; }
+.md-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding: var(--cds-pad-lg) 0; }
+.md-err { color: var(--color-bad); font-size: var(--cds-font-size-caption); }
+.md details { line-height: 1.55; }
+.md details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+.md dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: var(--cds-gap-sm) 0 0; }
+.md dt { font-weight: var(--cds-font-weight-medium); }
+.md dd { margin: 0; color: var(--color-fg-muted); }
+.md-refs li { margin-bottom: 6px; }
+</style>
+
+<div class="md">
+  <header id="topo">
+    <h1>O AlphaGenome contribui? Métodos e resultados — ABraOM / SABE, região de NOTCH1</h1>
+    <p class="md-lede" data-read lang="pt-BR">A pergunta: uma rede que vê as trilhas previstas pelo AlphaGenome 2 prevê fenótipos clínicos melhor do que a mesma rede vendo só o genótipo ou só a sequência — depois de descontar o que idade, sexo, coorte e ancestralidade já explicam? <span data-draw="lede-done" data-source="andamento" data-field="concluidos" data-row="0">—</span> de <span data-draw="lede-total" data-source="andamento" data-field="total" data-row="0">—</span> experimentos concluídos até agora.</p>
+  </header>
+
+  <section id="resumo" class="md-tiles">
+    <div class="md-card"><div class="md-tl">Pessoas</div><div class="md-tv" data-draw="t-pessoas" data-source="pipeline" data-field="valor" data-where="chave=pessoas">—</div><div class="md-ts">no VCF do ABraOM</div></div>
+    <div class="md-card"><div class="md-tl">Variantes na região</div><div class="md-tv" data-draw="t-variantes" data-source="pipeline" data-field="valor" data-where="chave=variantes">—</div><div class="md-ts">NOTCH1 ± 50 kb</div></div>
+    <div class="md-card"><div class="md-tl">Tecidos no AlphaGenome</div><div class="md-tv" data-draw="t-condicoes" data-source="pipeline" data-field="valor" data-where="chave=condicoes">—</div><div class="md-ts">condições do AlphaGenome 2</div></div>
+    <div class="md-card"><div class="md-tl">Experimentos concluídos</div><div class="md-tv" data-draw="t-done" data-source="andamento" data-field="concluidos" data-row="0">—</div><div class="md-ts">de <span data-draw="t-total" data-source="andamento" data-field="total" data-row="0">—</span> planejados</div></div>
+    <div class="md-card"><div class="md-tl">Comparações pareadas</div><div class="md-tv" data-draw="t-comp" data-source="andamento" data-field="comparacoes" data-row="0">—</div><div class="md-ts">AlphaGenome contra baselines</div></div>
+  </section>
+
+  <section id="pipeline">
+    <h2>O pipeline</h2>
+    <p>Da entrega do ABraOM até a pergunta, em oito passos. Cada um está no repositório <code>genomics</code>, em <code>scripts/experiments/abraom_dataset_stats/</code> e no preditor genotípico.</p>
+    <ol class="md-steps">
+      <li><strong>Genótipos e fenótipos.</strong> O VCF do ABraOM traz <span data-draw="p-pessoas" data-source="pipeline" data-field="valor" data-where="chave=pessoas">—</span> pessoas idosas de São Paulo (estudo <a href="https://doi.org/10.1038/s41467-022-28648-3" target="_blank" rel="noopener">SABE</a>) e <span data-draw="p-variantes" data-source="pipeline" data-field="valor" data-where="chave=variantes">—</span> variantes na região de <a href="https://www.ensembl.org/Homo_sapiens/Gene/Summary?g=ENSG00000148400" target="_blank" rel="noopener">NOTCH1</a>, com idade, sexo, coorte, ancestralidade global e dezenas de variáveis clínicas por pessoa.</li>
+      <li><strong>REF/ALT contra o hg38.</strong> A exportação do PLINK trocou REF e ALT onde o alelo de referência é o menor; <span data-draw="p-refalt" data-source="pipeline" data-field="valor" data-where="chave=ref_alt">—</span> variantes foram corrigidas contra a sequência do genoma de referência.</li>
+      <li><strong>Phasing.</strong> O AlphaGenome lê uma sequência por haplótipo, então os genótipos foram faseados com <a href="https://faculty.washington.edu/browning/beagle/beagle.html" target="_blank" rel="noopener">Beagle 5.5</a> contra o painel do <a href="https://www.internationalgenome.org/data-portal/data-collection/30x-grch38" target="_blank" rel="noopener">1000 Genomes</a> de alta cobertura. Validado em filhos de trios do próprio 1000 Genomes: <span data-draw="p-switch" data-source="pipeline" data-field="valor" data-where="chave=switch">—</span> de switch error por par de heterozigotos.</li>
+      <li><strong>Janela de sequência.</strong> Cada haplótipo vira uma sequência de <span data-draw="p-janela" data-source="pipeline" data-field="valor" data-where="chave=janela">—</span> pb centrada em NOTCH1 (fora dos ~160 kb do VCF, a sequência é a de referência).</li>
+      <li><strong>AlphaGenome 2.</strong> O <a href="https://deepmind.google/discover/blog/alphagenome-ai-for-better-understanding-the-genome/" target="_blank" rel="noopener">AlphaGenome</a> prevê, para cada haplótipo, RNA-seq, acessibilidade (DNase) e marcas de histona em <span data-draw="p-cond" data-source="pipeline" data-field="valor" data-where="chave=condicoes">—</span> tecidos: rim, endotélio (HUVEC), fígado, linfócito T e melanócito (controle negativo). Só trilhas observadas no treino do modelo entram.</li>
+      <li><strong>Alinhamento.</strong> Inserções e deleções fazem as sequências terem coordenadas diferentes; um eixo comum (cadeias do <code>bcftools consensus</code>) põe a mesma posição genômica na mesma coluna para todos, e a rede vê os <span data-draw="p-centro" data-source="pipeline" data-field="valor" data-where="chave=centro">—</span> pb centrais.</li>
+      <li><strong>Rede.</strong> Uma CNN de três estágios (CNN2) recebe os dois haplótipos empilhados e prevê o alvo. A mesma rede, o mesmo split e os mesmos hiperparâmetros para todas as entradas.</li>
+      <li><strong>Avaliação.</strong> Teste em pessoas que a rede nunca viu, contra um baseline só de covariáveis, por estrato e em comparações pareadas entre entradas.</li>
+    </ol>
+  </section>
+
+  <section id="entradas">
+    <h2>As entradas comparadas</h2>
+    <p>O que muda de um braço para outro é só o que a rede vê em cada haplótipo. Os dois primeiros não usam o AlphaGenome: são os baselines. Se o AlphaGenome traz conhecimento útil, os braços com trilhas devem superá-los.</p>
+    <div class="md-card md-tw">
+      <table id="tab-arms" data-source="arms" data-row-key="arm">
+        <thead><tr><th data-field="nome">Braço</th><th data-field="entrada" class="l">O que a rede vê por haplótipo</th><th data-field="linhas_por_haplotipo">Linhas</th><th data-field="usa_alphagenome" class="l">AlphaGenome</th></tr></thead>
+        <tbody data-draw="tab-arms"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="controles">
+    <h2>Os controles de idade, sexo, coorte e ancestralidade</h2>
+    <p>As trilhas carregam a ancestralidade de quem as gerou, e ancestralidade, idade e coorte podem prever o alvo sozinhas. Cinco controles separam isso do que a genética acrescenta.</p>
+    <ol class="md-steps">
+      <li><strong>Baseline só de covariáveis.</strong> Uma regressão logística com idade, sexo, coorte e frações de ancestralidade, ajustada no treino. A rede precisa superar esse número, e o incremento é medido somando o escore da rede às covariáveis (recalibrado na validação) e comparando no teste, com bootstrap e permutação.</li>
+      <li><strong>Alvo residualizado.</strong> Para a ureia, uma regressão nas covariáveis ajustada só no treino remove o que elas explicam; a classe é resíduo acima ou abaixo da mediana do treino (<a href="https://en.wikipedia.org/wiki/Frisch%E2%80%93Waugh%E2%80%93Lovell_theorem" target="_blank" rel="noopener">Frisch–Waugh–Lovell</a>).</li>
+      <li><strong>Covariáveis na entrada.</strong> Um termo linear das covariáveis somado aos logits da rede, o equivalente a ajustar por elas dentro do modelo.</li>
+      <li><strong>Estratos.</strong> Split com coorte e tercil de ancestralidade nas mesmas proporções em treino, validação e teste, e avaliação dentro de cada estrato, com permutação dos rótulos dentro dos estratos.</li>
+      <li><strong>Adversário.</strong> Uma cabeça tenta prever as frações de ancestralidade a partir do que a rede aprendeu, através de uma <a href="https://arxiv.org/abs/1409.7495" target="_blank" rel="noopener">camada de inversão de gradiente</a>, que empurra a rede a não carregar ancestralidade.</li>
+    </ol>
+    <div class="md-grid2" style="margin-top: var(--cds-gap-md)">
+      <div class="md-card md-tw">
+        <h3>Variantes de treino</h3>
+        <table id="tab-variants" data-source="variants" data-row-key="variante">
+          <thead><tr><th data-field="nome">Variante</th><th data-field="descricao" class="l">O que muda</th></tr></thead>
+          <tbody data-draw="tab-variants"></tbody>
+        </table>
+      </div>
+      <div class="md-card md-tw">
+        <h3>Alvos</h3>
+        <table id="tab-targets" data-source="targets" data-row-key="alvo">
+          <thead><tr><th data-field="nome">Alvo</th><th data-field="tipo" class="l">Tipo</th><th data-field="n_com_valor">Pessoas com valor</th><th data-field="prevalencia">Prevalência</th></tr></thead>
+          <tbody data-draw="tab-targets"></tbody>
+        </table>
+        <p class="md-muted" style="margin-top: var(--cds-gap-sm)">A ureia (em log) é residualizada em idade, sexo, coorte e ancestralidade; sem o ajuste, o alvo seria em parte a própria ancestralidade.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="andamento">
+    <h2>Andamento</h2>
+    <p>Cada célula é um treino: um braço de entrada com uma variante de controle. Os resultados abaixo aparecem conforme os treinos terminam.</p>
+    <div class="md-card">
+      <div class="md-row">
+        <select class="dash-select" data-draw="sel-alvo-a" aria-label="Alvo" data-source="targets"></select>
+      </div>
+      <div class="md-tw" id="grade" data-draw="grade" data-source="experiments arms variants"></div>
+      <div class="md-legend" style="margin-top: var(--cds-gap-sm)"><span><i class="md-status s-done">concluído</i></span><span><i class="md-status">treinado</i></span><span><i class="md-status s-run">em andamento</i></span><span><i class="md-status" style="opacity:.55">pendente</i></span></div>
+    </div>
+  </section>
+
+  <section id="resultados">
+    <h2>AUC no teste por entrada</h2>
+    <p>Para o alvo e a variante escolhidos: a AUC da rede sozinha, a das covariáveis sozinhas (linha tracejada) e a das duas juntas. Uma AUC de 0,5 é acaso.</p>
+    <div class="md-card">
+      <div class="md-row">
+        <select class="dash-select" data-draw="sel-alvo" aria-label="Alvo" data-source="targets"></select>
+        <select class="dash-select" data-draw="sel-variante" aria-label="Variante" data-source="variants"></select>
+      </div>
+      <div class="md-legend"><span><i class="md-sw" data-draw="sw-gen"></i>Rede sozinha</span><span><i class="md-sw" data-draw="sw-full"></i>Covariáveis + rede</span><span><i class="md-swl" data-draw="sw-cov"></i>Só covariáveis</span></div>
+      <div class="md-chart" id="chart-auc" data-draw="auc" data-source="experiments arms" style="min-height: 260px"></div>
+    </div>
+  </section>
+
+  <section id="comparacoes">
+    <h2>O AlphaGenome acrescenta?</h2>
+    <p>Comparações pareadas nas mesmas pessoas de teste: diferença de AUC entre uma entrada com AlphaGenome e um baseline, com intervalo de 95% por bootstrap. A versão ajustada compara "covariáveis + rede A" com "covariáveis + rede B": é a que responde se o AlphaGenome acrescenta além do genótipo e das covariáveis. À direita do zero, o AlphaGenome ganhou.</p>
+    <div class="md-card">
+      <div class="md-row">
+        <select class="dash-select" data-draw="sel-tipo" aria-label="Tipo de comparação"></select>
+      </div>
+      <div class="md-legend"><span><i class="md-sw" data-draw="sw-sig"></i>p &lt; 0,05</span><span><i class="md-sw" data-draw="sw-ns"></i>p ≥ 0,05</span></div>
+      <div class="md-chart" id="chart-forest" data-draw="forest" data-source="comparisons arms" style="min-height: 200px"></div>
+    </div>
+  </section>
+
+  <section id="estratos">
+    <h2>Dentro dos estratos</h2>
+    <p>Uma rede que só reconhece a coorte ou a faixa de ancestralidade acerta acima do acaso sem saber nada de cada pessoa. A AUC "de graça" é a média quando os rótulos são embaralhados dentro de cada estrato; a rede só aprendeu algo individual se superar esse valor (p pequeno).</p>
+    <div class="md-card md-tw">
+      <table id="tab-estratos" data-source="experiments" data-row-key="config">
+        <thead><tr><th data-field="config">Experimento</th><th data-field="auc_genetico">AUC da rede</th><th data-field="auc_estratificada">AUC dentro dos estratos</th><th data-field="auc_nula_estratos">AUC "de graça"</th><th data-field="p_estratos">p</th></tr></thead>
+        <tbody data-draw="tab-estratos"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="leitura">
+    <h2>Como ler</h2>
+    <ul>
+      <li><strong>O teste decisivo é "AlphaGenome + genótipo" contra "sequência + genótipo", na versão ajustada.</strong> Se o primeiro ganha, o ganho vem do conhecimento do AlphaGenome, e não só de a rede ter acesso à sequência.</li>
+      <li><strong>Contra "só genótipo"</strong>, um ganho pode vir apenas de a rede ver o contexto de sequência; por isso a comparação com o braço de sequência é a mais exigente.</li>
+      <li><strong>O controle negativo (melanócito)</strong> não deveria prever ureia nem hipertensão. Se previr tão bem quanto rim ou endotélio, a rede está lendo ancestralidade, não biologia.</li>
+      <li><strong>Covariáveis primeiro.</strong> Um AUC alto da rede que não supera o baseline só de covariáveis não diz nada sobre genética.</li>
+    </ul>
+    <details>
+      <summary>Limitações</summary>
+      <ul>
+        <li>Uma única região (NOTCH1), em cerca de 1.100 pessoas: o associação clássica nessa região não encontrou sinal depois do ajuste por ancestralidade, então ganhos grandes não são esperados.</li>
+        <li>A fase dos haplótipos é estimada; variantes exclusivas do ABraOM não têm gabarito de fase.</li>
+        <li>As doenças são autorreferidas e algumas variáveis misturam condições diferentes.</li>
+        <li>O AlphaGenome foi treinado em linhagens e tecidos que não representam a população brasileira idosa.</li>
+      </ul>
+    </details>
+    <details>
+      <summary>Glossário</summary>
+      <dl>
+        <dt>AUC</dt><dd>Probabilidade de a rede dar um escore maior a um caso do que a um controle escolhidos ao acaso; 0,5 é acaso, 1 é perfeito.</dd>
+        <dt>Braço</dt><dd>Uma das entradas que a mesma rede recebe.</dd>
+        <dt>Covariáveis</dt><dd>Idade, sexo, coorte do SABE e frações de ancestralidade (AFR, NAM, EAS).</dd>
+        <dt>Máscaras</dt><dd>Linhas que marcam, por posição, inserções, deleções, posições válidas e SNPs de cada haplótipo: o genótipo.</dd>
+        <dt>One-hot</dt><dd>A sequência do haplótipo como quatro linhas (A, C, G, T), com 1 na base presente.</dd>
+      </dl>
+    </details>
+  </section>
+
+  <section id="referencias">
+    <h2>Referências</h2>
+    <ol class="md-refs">
+      <li>Avsec Ž. et al. AlphaGenome: advancing regulatory variant effect prediction with a unified DNA sequence model. <em>bioRxiv</em> (2025). <a href="https://doi.org/10.1101/2025.06.25.661532" target="_blank" rel="noopener">doi:10.1101/2025.06.25.661532</a></li>
+      <li>Naslavsky M. S. et al. Whole-genome sequencing of 1,171 elderly admixed individuals from Brazil. <em>Nature Communications</em> (2022). <a href="https://doi.org/10.1038/s41467-022-28648-3" target="_blank" rel="noopener">doi:10.1038/s41467-022-28648-3</a></li>
+      <li>Browning B. L. et al. Fast two-stage phasing of large-scale sequence data. <em>American Journal of Human Genetics</em> (2021). <a href="https://doi.org/10.1016/j.ajhg.2021.08.005" target="_blank" rel="noopener">doi:10.1016/j.ajhg.2021.08.005</a></li>
+      <li>Ganin Y. &amp; Lempitsky V. Unsupervised domain adaptation by backpropagation. <em>ICML</em> (2015). <a href="https://arxiv.org/abs/1409.7495" target="_blank" rel="noopener">arXiv:1409.7495</a></li>
+      <li>Price A. L. et al. Principal components analysis corrects for stratification in genome-wide association studies. <em>Nature Genetics</em> (2006). <a href="https://doi.org/10.1038/ng1847" target="_blank" rel="noopener">doi:10.1038/ng1847</a></li>
+    </ol>
+    <p class="md-muted">Código: <code>scripts/experiments/abraom_dataset_stats/</code> (configs, bateria de treino e tabelas deste painel) e <code>src/genomics/predictors/genotype_based/</code> no repositório genomics. Todas as tabelas desta página são agregadas; nenhum dado individual foi publicado.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  const loc = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['R$', ''] });
+  const C = dash.colors;
+  window.MD = {
+    alvo: null, variante: 'plain', tipo: 'ajustada', loc,
+    int: loc.format(',d'), f2: loc.format(',.2f'), f3: loc.format(',.3f'), pct: loc.format(',.1%'), pct2: loc.format(',.2%'),
+    p(v) { if (v == null || !isFinite(v)) return '—'; return v < 0.001 ? '< 0,001' : loc.format(',.3f')(v); },
+    col: { gen: C[0], full: C[1], cov: 'var(--cds-chart-reference)', sig: C[0], ns: 'var(--cds-chart-muted)' },
+    ok(ids) { return ids.every((id) => dash.data(id).status === 'ok'); },
+    state(el, ids) {
+      const ds = ids.map((id) => dash.data(id));
+      el.classList.toggle('dash-skeleton', ds.some((d) => d.status === 'loading'));
+      if (ds.every((d) => d.status === 'ok')) return ds.map((d) => d.data);
+      el.replaceChildren();
+      if (ds.some((d) => d.status === 'error')) { const p = document.createElement('p'); p.className = 'md-err'; p.textContent = 'Não foi possível carregar estes dados.'; el.append(p); }
+      return null;
+    },
+    empty(el, text) { const p = document.createElement('p'); p.className = 'md-empty'; p.textContent = text; el.replaceChildren(p); },
+    tip(el) {
+      el.style.position = 'relative';
+      const t = document.createElement('div'); t.className = 'md-tip'; t.hidden = true; el.append(t);
+      return {
+        show(ev, lines) {
+          t.replaceChildren(...lines.map((s) => { const d = document.createElement('div'); d.textContent = s; return d; }));
+          t.hidden = false;
+          const b = el.getBoundingClientRect();
+          let x = ev.clientX - b.left + 12; const y = ev.clientY - b.top + 12;
+          if (x + t.offsetWidth > el.clientWidth) x = Math.max(0, ev.clientX - b.left - t.offsetWidth - 12);
+          t.style.left = x + 'px'; t.style.top = y + 'px';
+        },
+        hide() { t.hidden = true; },
+      };
+    },
+    tw(svg, strs) { const g = svg.append('g'); let w = 0; strs.forEach((s) => { w = Math.max(w, g.append('text').text(s).node().getComputedTextLength()); }); g.remove(); return w; },
+    armName(arm) { const a = dash.data('arms'); const r = a.status === 'ok' ? a.data.find((x) => x.arm === arm) : null; return r ? r.nome : arm; },
+  };
+})();
+</script>
+
+<script>
+(function () {
+  dash.calc('andamento', {
+    title: 'Andamento dos experimentos',
+    description: 'Experimentos concluídos (com baseline de covariáveis calculado), total planejado e comparações pareadas disponíveis.',
+    inputs: ['experiments', 'comparisons'],
+    fn: (experiments, comparisons) => [{
+      concluidos: experiments.filter((e) => e.status === 'concluído').length,
+      total: experiments.length,
+      comparacoes: new Set(comparisons.map((c) => c.a + '|' + c.b)).size,
+    }],
+  });
+
+  const fmtPipeline = (key, v) => {
+    if (v == null) return '—';
+    if (key === 'switch') return MD.pct2(+v);
+    return MD.int(+v);
+  };
+  [['p-pessoas', 'pessoas'], ['p-variantes', 'variantes'], ['p-refalt', 'ref_alt'], ['p-switch', 'switch'], ['p-janela', 'janela'],
+   ['p-cond', 'condicoes'], ['p-centro', 'centro'], ['t-pessoas', 'pessoas'], ['t-variantes', 'variantes'], ['t-condicoes', 'condicoes']]
+    .forEach(([name, key]) => dash.draw(name, (el) => {
+      const d = dash.data('pipeline');
+      el.classList.toggle('dash-skeleton', d.status === 'loading');
+      const r = d.status === 'ok' ? d.data.find((x) => x.chave === key) : null;
+      el.textContent = r ? fmtPipeline(key, r.valor) : '—';
+    }));
+  [['lede-done', 'concluidos'], ['lede-total', 'total'], ['t-done', 'concluidos'], ['t-total', 'total'], ['t-comp', 'comparacoes']]
+    .forEach(([name, field]) => dash.draw(name, (el) => {
+      const d = dash.data('andamento');
+      el.classList.toggle('dash-skeleton', d.status === 'loading');
+      el.textContent = d.status === 'ok' && d.data && d.data[0] ? MD.int(d.data[0][field]) : '—';
+    }));
+
+  const sw = (n, c, line) => dash.draw(n, (el) => { if (line) el.style.borderTopColor = c; else el.style.background = c; });
+  sw('sw-gen', MD.col.gen); sw('sw-full', MD.col.full); sw('sw-cov', MD.col.cov, true); sw('sw-sig', MD.col.sig); sw('sw-ns', MD.col.ns);
+
+  const fill = (el, rows, cols, keyFn) => {
+    el.replaceChildren(...rows.map((x) => {
+      const tr = document.createElement('tr');
+      if (keyFn) tr.setAttribute('data-key', keyFn(x));
+      cols.forEach(([fn, cls]) => { const td = document.createElement('td'); if (cls) td.className = cls; td.textContent = fn(x); tr.append(td); });
+      return tr;
+    }));
+  };
+  dash.draw('tab-arms', (el) => {
+    const d = dash.data('arms'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fill(el, d.data.slice().sort((a, b) => a.ordem - b.ordem), [[(x) => x.nome], [(x) => x.entrada, 'l wrap'],
+      [(x) => (x.linhas_por_haplotipo == null ? '—' : MD.int(+x.linhas_por_haplotipo))], [(x) => (x.usa_alphagenome ? 'sim' : 'não'), 'l']], (x) => x.arm);
+  });
+  dash.draw('tab-variants', (el) => {
+    const d = dash.data('variants'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fill(el, d.data.slice().sort((a, b) => a.ordem - b.ordem), [[(x) => x.nome], [(x) => x.descricao, 'l wrap']], (x) => x.variante);
+  });
+  dash.draw('tab-targets', (el) => {
+    const d = dash.data('targets'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    fill(el, d.data, [[(x) => x.nome], [(x) => x.tipo, 'l'], [(x) => MD.int(+x.n_com_valor)], [(x) => (x.prevalencia == null ? '—' : MD.pct(+x.prevalencia))]], (x) => x.alvo);
+  });
+
+  const targetSelect = (sel) => {
+    const d = dash.data('targets');
+    const rows = d.status === 'ok' ? d.data : [];
+    sel.replaceChildren(...rows.map((x) => new Option(x.nome, x.alvo)));
+    if (rows.length) { if (!MD.alvo) MD.alvo = rows[0].alvo; sel.value = MD.alvo; }
+    sel.onchange = () => { MD.alvo = sel.value; ['sel-alvo', 'sel-alvo-a', 'grade', 'auc', 'forest', 'tab-estratos'].forEach((n) => dash.draw(n)); };
+  };
+  dash.draw('sel-alvo', targetSelect);
+  dash.draw('sel-alvo-a', targetSelect);
+  dash.draw('sel-variante', (sel) => {
+    const d = dash.data('variants');
+    const rows = d.status === 'ok' ? d.data.slice().sort((a, b) => a.ordem - b.ordem) : [];
+    sel.replaceChildren(...rows.map((x) => new Option(x.nome, x.variante)));
+    sel.value = MD.variante;
+    sel.onchange = () => { MD.variante = sel.value; ['auc', 'forest'].forEach((n) => dash.draw(n)); };
+  });
+  dash.draw('sel-tipo', (sel) => {
+    sel.replaceChildren(new Option('Ajustada por covariáveis', 'ajustada'), new Option('Bruta', 'bruta'));
+    sel.value = MD.tipo;
+    sel.onchange = () => { MD.tipo = sel.value; dash.draw('forest'); };
+  });
+})();
+</script>
+
+<script>
+(function () {
+  const STATUS = { 'concluído': 's-done', 'treinado': '', 'em andamento': 's-run', 'pendente': '', 'falhou': 's-fail' };
+
+  dash.draw('grade', (el) => {
+    const r = MD.state(el, ['experiments', 'arms', 'variants']); if (!r) return;
+    const [exps, arms, variants] = r;
+    const alvo = MD.alvo || (exps[0] && exps[0].alvo);
+    const rows = exps.filter((e) => e.alvo === alvo);
+    if (!rows.length) { MD.empty(el, 'Nenhum experimento para este alvo.'); return; }
+    const vs = variants.slice().sort((a, b) => a.ordem - b.ordem);
+    const as = arms.slice().sort((a, b) => a.ordem - b.ordem).filter((a) => rows.some((e) => e.arm === a.arm));
+    const table = document.createElement('table');
+    const head = document.createElement('tr');
+    [['Braço', 'l'], ...vs.map((v) => [v.nome, ''])].forEach(([t, c]) => { const th = document.createElement('th'); th.textContent = t; if (c) th.className = c; head.append(th); });
+    const thead = document.createElement('thead'); thead.append(head); table.append(thead);
+    const tbody = document.createElement('tbody');
+    as.forEach((a) => {
+      const tr = document.createElement('tr');
+      const td0 = document.createElement('td'); td0.textContent = a.nome; tr.append(td0);
+      vs.forEach((v) => {
+        const td = document.createElement('td');
+        const e = rows.find((x) => x.arm === a.arm && x.variante === v.variante);
+        if (e) {
+          const s = document.createElement('span');
+          s.className = 'md-status ' + (STATUS[e.status] || '');
+          if (e.status === 'pendente') s.style.opacity = '.55';
+          s.textContent = e.auc_genetico != null ? 'AUC ' + MD.f2(+e.auc_genetico) : e.status;
+          s.title = e.config;
+          td.append(s);
+        } else td.textContent = '·';
+        tr.append(td);
+      });
+      tbody.append(tr);
+    });
+    table.append(tbody);
+    el.replaceChildren(table);
+  });
+
+  dash.draw('auc', (el) => {
+    const r = MD.state(el, ['experiments', 'arms']); if (!r) return;
+    const [exps, arms] = r;
+    const order = Object.fromEntries(arms.map((a) => [a.arm, a.ordem]));
+    const rows = exps.filter((e) => e.alvo === MD.alvo && e.variante === MD.variante && e.auc_genetico != null)
+      .sort((a, b) => (order[a.arm] ?? 99) - (order[b.arm] ?? 99));
+    if (!rows.length) { MD.empty(el, 'Aguardando resultados: nenhum experimento desta combinação terminou ainda.'); return; }
+    const W = Math.max(280, el.clientWidth), bh = 12, gap = 14;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'AUC no teste por entrada');
+    const names = rows.map((x) => MD.armName(x.arm));
+    const lw = Math.ceil(MD.tw(svg, names)) + 12;
+    const H = rows.length * (2 * bh + gap) + 28;
+    svg.attr('width', W).attr('height', H);
+    const lo = Math.min(0.4, d3.min(rows, (x) => Math.min(+x.auc_genetico, +(x.auc_covariaveis ?? 1), +(x.auc_cov_mais_genetico ?? 1))) - 0.02);
+    const x = d3.scaleLinear().domain([lo, 1]).range([lw, W - 40]);
+    svg.append('g').attr('class', 'axis').attr('transform', `translate(0,${H - 22})`).call(d3.axisBottom(x).ticks(5).tickFormat(MD.loc.format(',.1f')));
+    svg.append('line').attr('x1', x(0.5)).attr('x2', x(0.5)).attr('y1', 0).attr('y2', H - 22).style('stroke', 'var(--cds-chart-axis)').style('stroke-width', 1);
+    const tip = MD.tip(el);
+    rows.forEach((row, i) => {
+      const y = i * (2 * bh + gap);
+      svg.append('text').attr('class', 'lbl').attr('x', lw - 10).attr('y', y + bh).attr('dy', '0.35em').attr('text-anchor', 'end').text(names[i]);
+      const bars = [['Rede sozinha', +row.auc_genetico, MD.col.gen, 0], ['Covariáveis + rede', row.auc_cov_mais_genetico, MD.col.full, bh]];
+      bars.forEach(([label, v, c, dy]) => {
+        if (v == null) return;
+        svg.append('rect').attr('x', x(lo)).attr('y', y + dy).attr('width', Math.max(0, x(+v) - x(lo))).attr('height', bh - 1).attr('rx', 2).style('fill', c)
+          .on('mousemove', (ev) => tip.show(ev, [names[i], `${label}: AUC ${MD.f3(+v)}`, `n teste = ${row.n_teste ?? '—'}`])).on('mouseleave', () => tip.hide());
+      });
+      if (row.auc_covariaveis != null) {
+        svg.append('line').attr('x1', x(+row.auc_covariaveis)).attr('x2', x(+row.auc_covariaveis)).attr('y1', y - 3).attr('y2', y + 2 * bh + 2)
+          .style('stroke', MD.col.cov).style('stroke-width', 2).style('stroke-dasharray', '4 3')
+          .on('mousemove', (ev) => tip.show(ev, [names[i], `Só covariáveis: AUC ${MD.f3(+row.auc_covariaveis)}`])).on('mouseleave', () => tip.hide());
+      }
+      svg.append('text').attr('x', x(Math.max(+row.auc_genetico, +(row.auc_cov_mais_genetico ?? 0))) + 6).attr('y', y + bh).attr('dy', '0.35em').text(MD.f2(+row.auc_genetico));
+    });
+  });
+
+  dash.draw('forest', (el) => {
+    const r = MD.state(el, ['comparisons', 'arms']); if (!r) return;
+    const [comps] = r;
+    const rows = comps.filter((c) => c.alvo === MD.alvo && c.variante === MD.variante && c.tipo === MD.tipo && c.delta_auc != null);
+    if (!rows.length) { MD.empty(el, 'Aguardando resultados: as comparações aparecem quando os dois braços de uma comparação terminam.'); return; }
+    const labels = rows.map((c) => `${MD.armName(c.arm_a)} vs ${MD.armName(c.arm_b)}`);
+    const W = Math.max(280, el.clientWidth), rh = 26;
+    el.replaceChildren();
+    const svg = d3.select(el).append('svg').attr('role', 'img').attr('aria-label', 'Diferença de AUC entre entradas com intervalo de confiança');
+    const lw = Math.min(Math.ceil(MD.tw(svg, labels)) + 12, W * 0.55);
+    const H = rows.length * rh + 30;
+    svg.attr('width', W).attr('height', H);
+    const ext = d3.max(rows, (c) => Math.max(Math.abs(+(c.ic_inf ?? c.delta_auc)), Math.abs(+(c.ic_sup ?? c.delta_auc)), Math.abs(+c.delta_auc))) || 0.05;
+    const x = d3.scaleLinear().domain([-ext * 1.1, ext * 1.1]).nice().range([lw, W - 16]);
+    svg.append('g').attr('class', 'grid').attr('transform', `translate(0,${H - 22})`).call(d3.axisBottom(x).ticks(5).tickSize(-(H - 22)).tickFormat(MD.loc.format('+,.2f')));
+    svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', 0).attr('y2', H - 22).style('stroke', 'var(--cds-chart-axis)').style('stroke-width', 1.5);
+    const tip = MD.tip(el);
+    rows.forEach((c, i) => {
+      const y = i * rh + rh / 2;
+      const color = c.p != null && +c.p < 0.05 ? MD.col.sig : MD.col.ns;
+      svg.append('text').attr('class', 'lbl').attr('x', lw - 10).attr('y', y).attr('dy', '0.35em').attr('text-anchor', 'end').text(labels[i]);
+      if (c.ic_inf != null && c.ic_sup != null) svg.append('line').attr('x1', x(+c.ic_inf)).attr('x2', x(+c.ic_sup)).attr('y1', y).attr('y2', y).style('stroke', color).style('stroke-width', 2);
+      svg.append('circle').attr('cx', x(+c.delta_auc)).attr('cy', y).attr('r', 5).style('fill', color)
+        .on('mousemove', (ev) => tip.show(ev, [labels[i], `ΔAUC ${MD.loc.format('+,.3f')(+c.delta_auc)} (IC95% ${c.ic_inf == null ? '—' : MD.f3(+c.ic_inf)} a ${c.ic_sup == null ? '—' : MD.f3(+c.ic_sup)})`,
+          `AUC ${MD.f3(+c.auc_a)} vs ${MD.f3(+c.auc_b)} · p = ${MD.p(c.p)} · n = ${c.n}`])).on('mouseleave', () => tip.hide());
+    });
+  });
+
+  dash.draw('tab-estratos', (el) => {
+    const d = dash.data('experiments'); if (d.status !== 'ok') { el.replaceChildren(); return; }
+    const rows = d.data.filter((e) => e.alvo === MD.alvo && e.auc_estratificada != null);
+    if (!rows.length) {
+      const tr = document.createElement('tr'); const td = document.createElement('td'); td.colSpan = 5; td.className = 'md-empty';
+      td.textContent = 'Aguardando resultados.'; tr.append(td); el.replaceChildren(tr); return;
+    }
+    el.replaceChildren(...rows.sort((a, b) => a.ordem_arm - b.ordem_arm || a.ordem_variante - b.ordem_variante).map((e) => {
+      const tr = document.createElement('tr'); tr.setAttribute('data-key', e.config);
+      [e.config, MD.f3(+e.auc_genetico), MD.f3(+e.auc_estratificada), MD.f3(+e.auc_nula_estratos), MD.p(e.p_estratos)]
+        .forEach((t, i) => { const td = document.createElement('td'); if (i === 0) td.className = 'l'; td.textContent = t; tr.append(td); });
+      return tr;
+    }));
+  });
+})();
+</script>
