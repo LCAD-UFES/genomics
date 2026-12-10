@@ -11,8 +11,9 @@ For every config written by ``make_training_configs.py`` (default: all of
 3. option 1 -- ``covariate_baseline``: covariates alone vs covariates + the network's score;
 4. option 4 -- ``stratified_evaluation`` by cohort and ancestry tertile;
 5. does AlphaGenome add anything? ``compare_models`` pairs every AlphaGenome arm
-   (``<output>_*`` and ``<output>+masks_*``) with the genotype-only arm (``genotype_*``) of the
-   same target and variant, raw and adjusted for the covariates.
+   (``<output>_*`` and ``<output>+masks_*``) with the genotype-only arm (``genotype_*``) and the
+   sequence-only arm (``onehot+masks_*``) of the same target and variant, and the sequence-only
+   arm with the genotype-only one -- raw and adjusted for the covariates.
 
 Results go to each run directory; ``data/abraom/training_summary.tsv`` collects one row per
 run and ``data/abraom/model_comparisons.tsv`` one row per comparison (aggregate numbers only). Run from the repository root with an environment that has the
@@ -120,41 +121,49 @@ def main() -> None:
             writer.writerows(rows)
         print(f"summary -> {args.summary}")
 
-    # does AlphaGenome add anything beyond the genotype? AlphaGenome arms vs genotype-only arm
+    # does AlphaGenome add anything? every AlphaGenome arm against the genotype-only arm and the
+    # sequence-only arm (one-hot + masks), and the sequence-only arm against the genotype-only one
     comparisons = []
+    baselines = ("genotype", "onehot+masks")
     for stem, (config, run_dir, label_args, cache) in sorted(runs.items()):
-        if stem.startswith("genotype_") or stem.endswith("_negctl"):
+        if stem.endswith("_negctl"):
             continue
         # "<arm>_<target>_<variant>", the arm itself may contain underscores (rna_seq, chip_histone)
         cut = min((stem.find(f"_{t}_") for t in TARGET_NAMES if f"_{t}_" in stem), default=-1)
         if cut < 0:
             continue
-        rest = stem[cut + 1:]
-        baseline = runs.get(f"genotype_{rest}")
-        if baseline is None:
+        arm, rest = stem[:cut], stem[cut + 1:]
+        if arm == "genotype":
             continue
-        a_dir, b_dir = run_dir, baseline[1]
-        files = [a_dir / "test_best_accuracy_predictions.csv", b_dir / "test_best_accuracy_predictions.csv",
-                 a_dir / "val_best_accuracy_predictions.csv", b_dir / "val_best_accuracy_predictions.csv"]
-        if not all(f.exists() for f in files):
-            continue
-        out = args.comparisons.parent / "comparisons" / f"{stem}__vs__genotype_{rest}.json"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        run([sys.executable, "-m", "genomics.predictors.genotype_based.analysis.compare_models",
-             "--a", files[0], "--b", files[1], "--a-val", files[2], "--b-val", files[3],
-             "--dataset-dir", config.dataset_input.dataset_dir, "--split-index", cache / "split_index.json",
-             *label_args, "--covariates", COVARIATES, "--output", out], args.configs / "comparisons.log")
-        if out.exists():
-            c = json.loads(out.read_text(encoding="utf-8"))
-            row = {"a": stem, "b": f"genotype_{rest}"}
-            for kind in ("raw", "adjusted"):
-                if kind in c:
-                    d = c[kind]["a_minus_b"]["auc"]
-                    row.update({f"{kind}_auc_a": c[kind]["a"]["auc"], f"{kind}_auc_b": c[kind]["b"]["auc"],
-                                f"{kind}_delta_auc": d["estimate"], f"{kind}_ci95": d.get("ci95"),
-                                f"{kind}_p": d.get("permutation_p")})
-            comparisons.append(row)
-            print("  ", row, flush=True)
+        for base_arm in baselines:
+            if base_arm == arm or (arm == "onehot+masks" and base_arm != "genotype"):
+                continue
+            base_stem = f"{base_arm}_{rest}"
+            baseline = runs.get(base_stem)
+            if baseline is None:
+                continue
+            a_dir, b_dir = run_dir, baseline[1]
+            files = [a_dir / "test_best_accuracy_predictions.csv", b_dir / "test_best_accuracy_predictions.csv",
+                     a_dir / "val_best_accuracy_predictions.csv", b_dir / "val_best_accuracy_predictions.csv"]
+            if not all(f.exists() for f in files):
+                continue
+            out = args.comparisons.parent / "comparisons" / f"{stem}__vs__{base_stem}.json"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            run([sys.executable, "-m", "genomics.predictors.genotype_based.analysis.compare_models",
+                 "--a", files[0], "--b", files[1], "--a-val", files[2], "--b-val", files[3],
+                 "--dataset-dir", config.dataset_input.dataset_dir, "--split-index", cache / "split_index.json",
+                 *label_args, "--covariates", COVARIATES, "--output", out], args.configs / "comparisons.log")
+            if out.exists():
+                c = json.loads(out.read_text(encoding="utf-8"))
+                row = {"a": stem, "b": base_stem}
+                for kind in ("raw", "adjusted"):
+                    if kind in c:
+                        d = c[kind]["a_minus_b"]["auc"]
+                        row.update({f"{kind}_auc_a": c[kind]["a"]["auc"], f"{kind}_auc_b": c[kind]["b"]["auc"],
+                                    f"{kind}_delta_auc": d["estimate"], f"{kind}_ci95": d.get("ci95"),
+                                    f"{kind}_p": d.get("permutation_p")})
+                comparisons.append(row)
+                print("  ", row, flush=True)
     if comparisons:
         import csv
 

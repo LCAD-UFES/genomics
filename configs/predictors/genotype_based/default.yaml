@@ -38,6 +38,12 @@ dataset_input:
   # masks_only trains only on variant masks.
   feature_mode: "signals_and_masks"
 
+  # Where the per-haplotype "signals" come from: alphagenome (predicted tracks) or
+  # onehot_sequence (the haplotype's own sequence, one-hot A/C/G/T, zero where it has no base,
+  # aligned like the tracks): the sequence-only control. onehot_sequence needs
+  # tensor_layout haplotype_channels and alignment_mapping bcftools_chain.
+  signal_source: "alphagenome"
+
   # If true, zero AlphaGenome signals at positions without a variant in the
   # selected individuals. Useful for variant-signal ablations.
   alphagenome_signal_variant_mask: false

@@ -77,6 +77,14 @@ class DatasetInputConfig(BaseModel):
     feature_mode: Literal["signals_and_masks", "signals_only", "masks_only"] = "signals_and_masks"
     """Quais canais entram no tensor: sinais AlphaGenome + máscaras, apenas sinais alinhados, ou apenas máscaras INDEL."""
 
+    signal_source: Literal["alphagenome", "onehot_sequence"] = "alphagenome"
+    """De onde vêm os "sinais" de cada haplótipo. 'alphagenome': as trilhas preditas.
+    'onehot_sequence': a própria sequência do haplótipo (o FASTA que o AlphaGenome recebeu) em
+    one-hot A/C/G/T, 4 linhas, alinhada no mesmo eixo; posições sem base no indivíduo (gaps,
+    N) ficam em zero. Controle "só sequência": mesma rede e mesmo alinhamento, sem o
+    conhecimento do AlphaGenome. Exige tensor_layout='haplotype_channels' e
+    alignment_mapping='bcftools_chain'."""
+
     alphagenome_signal_variant_mask: bool = False
     """Se True, zera sinais AlphaGenome em posições sem SNP/INDEL em nenhum indivíduo selecionado."""
 
@@ -261,6 +269,12 @@ class DatasetInputConfig(BaseModel):
 
     @model_validator(mode="after")
     def validate_reference_realign_scope(self):
+        if self.signal_source == "onehot_sequence":
+            if self.tensor_layout != "haplotype_channels" or self.alignment_mapping != "bcftools_chain":
+                raise ValueError("signal_source='onehot_sequence' exige tensor_layout='haplotype_channels' "
+                                 "e alignment_mapping='bcftools_chain'")
+            if self.alphagenome_signal_transform != "absolute":
+                raise ValueError("signal_source='onehot_sequence' não suporta alphagenome_signal_transform='delta_reference'")
         if self.alignment_mapping == "reference_realign" and self.feature_mode != "signals_only":
             raise ValueError(
                 "alignment_mapping='reference_realign' atualmente só suporta feature_mode='signals_only' "
@@ -988,6 +1002,8 @@ def generate_dataset_name(config: PipelineConfig) -> str:
         view_payload["gene_track_strands"] = dict(sorted(di.gene_track_strands.items()))
     if di.feature_mode != "signals_and_masks":
         view_payload["feature_mode"] = di.feature_mode
+    if di.signal_source != "alphagenome":
+        view_payload["signal_source"] = di.signal_source
     if di.alphagenome_signal_variant_mask:
         view_payload["alphagenome_signal_variant_mask"] = di.alphagenome_signal_variant_mask
     if di.alphagenome_signal_transform != "absolute":
@@ -1077,6 +1093,8 @@ def generate_experiment_name(config: PipelineConfig) -> str:
         if di.indel_mask_positive_value != 1.0:
             mask_bits.append(f"val{di.indel_mask_positive_value}".replace(".", "p"))
     mask_tag = "" if not mask_bits else "_" + "-".join(mask_bits)
+    if di.signal_source == "onehot_sequence" and di.feature_mode != "masks_only":
+        mask_tag = "_onehot" + mask_tag
 
     if model_type == "cnn":
         c = m.cnn

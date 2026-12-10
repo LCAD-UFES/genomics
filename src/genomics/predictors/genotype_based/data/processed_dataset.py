@@ -45,6 +45,25 @@ console = Console()
 # ProcessedGenomicDataset
 # ===========================================================================
 
+_ONEHOT_LUT = None
+
+
+def onehot_encode(sequence: str) -> np.ndarray:
+    """(len, 4) float32 one-hot in A, C, G, T order (case-insensitive); anything else -> zeros."""
+    global _ONEHOT_LUT
+    if _ONEHOT_LUT is None:
+        lut = np.full(256, -1, dtype=np.int8)
+        for i, base in enumerate("ACGT"):
+            lut[ord(base)] = i
+            lut[ord(base.lower())] = i
+        _ONEHOT_LUT = lut
+    codes = _ONEHOT_LUT[np.frombuffer(sequence.encode("ascii", "replace"), dtype=np.uint8)]
+    out = np.zeros((len(codes), 4), dtype=np.float32)
+    known = codes >= 0
+    out[np.nonzero(known)[0], codes[known]] = 1.0
+    return out
+
+
 class ProcessedGenomicDataset(Dataset):
     """
     Dataset que processa dados brutos on-the-fly.
@@ -99,6 +118,7 @@ class ProcessedGenomicDataset(Dataset):
         self.feature_mode = di.feature_mode
         self.alphagenome_signal_variant_mask = di.alphagenome_signal_variant_mask
         self.alphagenome_signal_transform = di.alphagenome_signal_transform
+        self.signal_source = di.signal_source
         self.reference_predictions_dataset_dir = Path(di.reference_predictions_dataset_dir) if di.reference_predictions_dataset_dir else None
         self.reference_predictions_sample_id = di.reference_predictions_sample_id
         self.genes_to_use = set(di.genes_to_use or [])
@@ -775,13 +795,19 @@ class ProcessedGenomicDataset(Dataset):
             raise ValueError("tensor_layout='haplotype_channels' atualmente requer exatamente um alphagenome_output")
 
         output_type = self.alphagenome_outputs[0]
-        if output_type not in predictions:
-            return None
-
-        array = predictions[output_type]
-        track_meta = prediction_metadata.get(output_type) if prediction_metadata else None
-        if track_meta is None and array.ndim == 2:
-            track_meta = self._load_prediction_track_metadata(sample_id, window_name, haplotype, output_type)
+        if self.signal_source == "onehot_sequence":
+            # the haplotype's own sequence as 4 A/C/G/T "tracks" on the FASTA AlphaGenome was given
+            array = self._onehot_haplotype(sample_id, window_name, haplotype)
+            if array is None:
+                return None
+            track_meta = None
+        else:
+            if output_type not in predictions:
+                return None
+            array = predictions[output_type]
+            track_meta = prediction_metadata.get(output_type) if prediction_metadata else None
+            if track_meta is None and array.ndim == 2:
+                track_meta = self._load_prediction_track_metadata(sample_id, window_name, haplotype, output_type)
         if self.downsample_factor != 1:
             raise ValueError("tensor_layout='haplotype_channels' nao suporta downsample_factor diferente de 1")
         if self.window_center_size <= 0:
@@ -860,8 +886,11 @@ class ProcessedGenomicDataset(Dataset):
         expanded_slice = self._expanded_slice_for_gene(window_name)
         signal_rows = []
         shared_masks = None
+        onehot = self.signal_source == "onehot_sequence"
         if array.ndim == 2:
-            if track_meta:
+            if onehot:
+                track_indices = list(range(array.shape[1]))  # A, C, G, T
+            elif track_meta:
                 track_indices = self._filter_track_indices(output_type, track_meta, window_name)
             else:
                 track_indices = [self.selected_track_index]
@@ -873,7 +902,8 @@ class ProcessedGenomicDataset(Dataset):
                     row=row,
                     entry=entry,
                     expanded_length=expanded_length,
-                    neutral_value=self.indel_neutral_value,
+                    # one-hot: a position with no base in this haplotype is all-zero
+                    neutral_value=0.0 if onehot else self.indel_neutral_value,
                     include_valid_mask=True,
                     include_snp_mask=self.indel_include_snp_mask,
                     expanded_slice=expanded_slice,
@@ -1022,6 +1052,20 @@ class ProcessedGenomicDataset(Dataset):
                 raise ValueError(f"Nenhuma track para strand {sorted(wanted)} em {output_type}. "
                                  f"Disponíveis: {available}")
         return indices
+
+    def _onehot_haplotype(self, sample_id: str, window_name: str, haplotype: str) -> Optional[np.ndarray]:
+        """(L, 4) one-hot A/C/G/T of ``<sample>.<haplotype>.window.fixed.fa``: the sequence
+        AlphaGenome was given, whose positions the bcftools-chain mapping indexes. Any other
+        character (N, gaps) is all-zero."""
+        from genomics.predictors.genotype_based.alignment.bcftools_chain_mapper import read_fasta_sequence
+
+        mapper = self.bcftools_chain_mapper
+        if mapper is None:
+            raise ValueError("signal_source='onehot_sequence' requer alignment_mapping='bcftools_chain'")
+        path = mapper._case_dir(window_name, sample_id) / f"{sample_id}.{haplotype}.window.fixed.fa"
+        if not path.exists():
+            return None
+        return onehot_encode(read_fasta_sequence(path))
 
     def _expanded_slice_for_gene(self, gene_name: str) -> Tuple[int, int]:
         cached = self._expanded_slice_cache.get(gene_name)
@@ -1548,7 +1592,7 @@ class ProcessedGenomicDataset(Dataset):
             return (self._rows_per_gene() * num_genes, effective)
 
         if self.config.dataset_input.tensor_layout == "haplotype_channels":
-            if self.config.dataset_input.alphagenome_api_version != "1":
+            if self.config.dataset_input.alphagenome_api_version != "1" or self.signal_source != "alphagenome":
                 # AlphaGenome 2 answers several tracks per (condition, strand) -- assay title x
                 # endedness x pipeline -- so the row count cannot be derived from the config:
                 # read it from a real sample
@@ -1719,7 +1763,7 @@ class CachedProcessedDataset(Dataset):
         meta_path = self.data_file.parent / "metadata.json"
         if not meta_path.exists():
             return None
-        if self.config.dataset_input.alphagenome_api_version != "1":
+        if self.config.dataset_input.alphagenome_api_version != "1" or self.config.dataset_input.signal_source != "alphagenome":
             # v2's row count is not predictable from the config (several tracks per condition),
             # so neither the stored hint nor the expected shape can be trusted: read a sample
             return None

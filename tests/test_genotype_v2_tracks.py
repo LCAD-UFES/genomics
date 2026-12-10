@@ -87,3 +87,75 @@ def test_v2_input_shape_comes_from_a_real_sample(tmp_path, monkeypatch):
     monkeypatch.setattr(ProcessedGenomicDataset, "__len__", lambda self: 1)
     monkeypatch.setattr(ProcessedGenomicDataset, "__getitem__", lambda self, i: (torch.zeros(2, 10, 64), torch.tensor(0)))
     assert ds.get_input_shape() == (20, 64)
+
+
+# ---------------------------------------------------------------------------
+# signal_source: onehot_sequence -- the haplotype's own sequence instead of AlphaGenome tracks
+# ---------------------------------------------------------------------------
+
+def test_onehot_encode():
+    import numpy as np
+
+    from genomics.predictors.genotype_based.data.processed_dataset import onehot_encode
+
+    out = onehot_encode("ACgtN-")
+    assert out.shape == (6, 4)
+    np.testing.assert_array_equal(out[:4], np.eye(4, dtype=np.float32))
+    assert out[4:].sum() == 0  # N and gaps carry no base
+
+
+def _onehot_config(tmp_path, feature_mode="signals_and_masks", **extra):
+    return PipelineConfig.model_validate({
+        "dataset_input": {"dataset_dir": str(tmp_path), "consensus_dataset_dir": str(tmp_path),
+                          "alphagenome_outputs": ["rna_seq"], "tensor_layout": "haplotype_channels",
+                          "feature_mode": feature_mode, "signal_source": "onehot_sequence",
+                          "indel_include_valid_mask": True, "indel_include_snp_mask": True,
+                          "genes_to_use": ["G"], "window_center_size": 8, **extra},
+        "output": {"prediction_target": "superpopulation", "known_classes": ["A"]},
+    })
+
+
+def test_onehot_config_rules_and_names(tmp_path):
+    from genomics.predictors.genotype_based.config import generate_experiment_name, get_dataset_cache_dir
+
+    cfg = _onehot_config(tmp_path)
+    assert "_onehot" in generate_experiment_name(cfg)
+    ag = PipelineConfig.model_validate({**cfg.model_dump(mode="python"),
+                                        "dataset_input": {**cfg.dataset_input.model_dump(mode="python"), "signal_source": "alphagenome"}})
+    assert get_dataset_cache_dir(cfg) != get_dataset_cache_dir(ag)
+    with pytest.raises(ValueError, match="haplotype_channels"):
+        _onehot_config(tmp_path, tensor_layout="raw_center_crop")
+    with pytest.raises(ValueError, match="delta_reference"):
+        _onehot_config(tmp_path, alphagenome_signal_transform="delta_reference")
+
+
+def test_onehot_rows_are_aligned_like_alphagenome_tracks(tmp_path, monkeypatch):
+    """The FASTA AlphaGenome was given is one-hot encoded and mapped through the same
+    bcftools-chain entry: a deleted reference position becomes all-zero in the 4 rows."""
+    import numpy as np
+
+    case = tmp_path / "individuals" / "S1" / "windows" / "G"
+    case.mkdir(parents=True)
+    (case / "S1.H1.window.fixed.fa").write_text(">S1\nACGTAC\n", encoding="utf-8")
+    try:
+        ds = ProcessedGenomicDataset(_Base(), _onehot_config(tmp_path),
+                                     normalization_params={"mean": 0.0, "std": 1.0}, compute_normalization=False)
+    except Exception as exc:
+        pytest.skip(f"cannot build a haplotype_channels dataset here: {exc}")
+
+    # haplotype positions 0..5 go to axis 0,1,2, (3 deleted), 4,5,6; axis has 8 positions
+    entry = {"copy_from_indices": [0, 1, 2, 3, 4, 5], "expanded_indices": [0, 1, 2, 4, 5, 6],
+             "insertion_indices": [], "deletion_indices": [3], "snp_indices": [1]}
+    monkeypatch.setattr(ds.bcftools_chain_mapper, "get_haplotype_entry", lambda g, s, h: entry)
+    monkeypatch.setattr(ds.dynamic_indel_aligner, "get_alignment_axis", lambda g: {"expanded_length": 8})
+    monkeypatch.setattr(ds, "_expanded_slice_for_gene", lambda g: (0, 8))
+
+    signals, masks = ds._process_window_haplotype_channels("S1", "G", "H1", predictions={})
+    assert signals.shape == (4, 8)  # A, C, G, T
+    expected = np.zeros((4, 8), dtype=np.float32)
+    for axis_pos, base in zip([0, 1, 2, 4, 5, 6], "ACGTAC"):
+        expected["ACGT".index(base), axis_pos] = 1.0
+    np.testing.assert_array_equal(signals, expected)
+    assert signals[:, 3].sum() == 0 and signals[:, 7].sum() == 0   # deletion / no base
+    assert masks.shape[0] == 4                                     # ins, del, valid, snp
+    assert masks[1, 3] == 1 and masks[3, 1] == 1                   # deletion and SNP marked

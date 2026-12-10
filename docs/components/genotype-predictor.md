@@ -1002,6 +1002,15 @@ reports both models' metrics on the common test samples and the difference A - B
 adjusted (covariates + A against covariates + B, each built as in the covariate baseline), with
 a paired bootstrap interval and a permutation p-value that swaps each sample's two predictions.
 
+**Sequence-only arm.** `dataset_input.signal_source: onehot_sequence` replaces the AlphaGenome
+tracks with the haplotype's own sequence: the FASTA AlphaGenome was given
+(`<sample>.<H>.window.fixed.fa`) as 4 one-hot rows (A, C, G, T), mapped onto the shared axis by
+the same bcftools-chain alignment, with all-zero columns where the haplotype has no base. With
+`feature_mode: signals_and_masks` the network sees the genotype and the surrounding sequence and
+can learn motifs itself, but has none of AlphaGenome's knowledge -- so an AlphaGenome arm that
+beats this one gains from AlphaGenome, not from mere access to the sequence. Run names gain
+`_onehot`, and the source is part of the cache key.
+
 ## Useful Subcommands
 
 | Command | Purpose |

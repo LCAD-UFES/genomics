@@ -26,8 +26,14 @@ masks           variant masks only: indel, valid and SNP masks, i.e. which allel
 signals+masks   both (``signals_and_masks``)                                         <output>+masks_*
 ==============  ==================================================================  =========
 
-``masks`` is the genotype-only neural baseline: AlphaGenome adds something when
-``signals+masks`` beats ``genotype`` under the same controls (``compare_models.py``).
+onehot+masks    the haplotype's own sequence, one-hot A/C/G/T (zero where it has no      onehot+masks_*
+                base), + the variant masks (``signal_source: onehot_sequence``)
+
+``masks`` is the genotype-only neural baseline and ``onehot+masks`` the sequence-only one: the
+network sees the genotype and the sequence around it and may learn motifs itself.
+AlphaGenome adds something when ``signals+masks`` beats ``genotype`` and, more strictly,
+``onehot+masks`` -- then the gain is AlphaGenome's own knowledge, not mere access to the
+sequence (``compare_models.py``).
 
 Targets: ``hipertensao_c_4`` (self-reported hypertension, binary) and ``ureia_resid`` (urea,
 log, residualized on age/sex/cohort/ancestry with a training-only fit -- option 2).
@@ -72,7 +78,12 @@ ARMS = {
     "signals": {"feature_mode": "signals_only"},
     "masks": {"feature_mode": "masks_only", "indel_include_valid_mask": True, "indel_include_snp_mask": True},
     "signals+masks": {"feature_mode": "signals_and_masks", "indel_include_valid_mask": True, "indel_include_snp_mask": True},
+    # the haplotype's own sequence (one-hot A/C/G/T, zero where it has no base) + variant masks:
+    # same network and alignment, sequence context but no AlphaGenome knowledge
+    "onehot+masks": {"feature_mode": "signals_and_masks", "signal_source": "onehot_sequence",
+                     "indel_include_valid_mask": True, "indel_include_snp_mask": True},
 }
+ONEHOT_ROWS = 4
 
 
 def rows_per_haplotype(dataset_dir: Path, output: str, conditions, strands) -> int:
@@ -174,7 +185,8 @@ def main() -> None:
     def arm(cfg, arm_name, signal_rows):
         cfg = json.loads(json.dumps(cfg))
         cfg["dataset_input"].update(ARMS[arm_name])
-        rows = {"signals": signal_rows, "masks": MASK_ROWS, "signals+masks": signal_rows + MASK_ROWS}[arm_name]
+        rows = {"signals": signal_rows, "masks": MASK_ROWS, "signals+masks": signal_rows + MASK_ROWS,
+                "onehot+masks": ONEHOT_ROWS + MASK_ROWS}[arm_name]
         cfg["model"]["cnn2"]["kernel_stage1"][0] = rows
         cfg["model"]["cnn2"]["stride_stage1"][0] = rows
         return cfg
@@ -198,6 +210,8 @@ def main() -> None:
                 if output == outputs[0]:  # the genotype-only arm does not depend on the output
                     write(f"genotype_{tname}_{vname}", arm(c, "masks", rows),
                           f"variant masks only (no AlphaGenome), {tname}, {vname}")
+                    write(f"onehot+masks_{tname}_{vname}", arm(c, "onehot+masks", rows),
+                          f"one-hot haplotype sequence + variant masks (no AlphaGenome), {tname}, {vname}")
             if rows_neg:  # e.g. melanocyte DNase is only imputed in AlphaGenome 2: no negative control
                 neg = base_config(args.dataset_dir, output, NEGATIVE_CONTROL, rows_neg, strands)
                 neg["output"] = json.loads(json.dumps(target))
